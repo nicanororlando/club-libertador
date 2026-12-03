@@ -12,7 +12,7 @@ RUN dotnet publish src/ClubLibertador.Api/ClubLibertador.Api.csproj -c Release -
 # The local settings (substitutes on, the demo password) must never reach the image; fail the build if they do.
 RUN test ! -e /app/appsettings.Development.json
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 COPY --from=build /app ./
 ENV ASPNETCORE_HTTP_PORTS=8080
