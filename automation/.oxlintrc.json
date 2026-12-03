@@ -1,0 +1,31 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "oxc", "import", "promise"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "@playwright/test",
+            "message": "Import test and expect from fixtures/test.ts so the read-only guards always apply."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["fixtures/**", "playwright.config.ts"],
+      "rules": {
+        "no-restricted-imports": "off",
+        "no-empty-pattern": "off"
+      }
+    }
+  ],
+  "ignorePatterns": ["playwright-report/**", "test-results/**"]
+}

@@ -1,0 +1,1 @@
+Counter devices paired by the owner with one-time codes (host-only cookie credential, list, revoke, revoked on suspension) and redemption verification by QR token or two words: membership and promotion checked at scan time, single use, automatic recording, green/red result screens, and a no-data red screen on unpaired phones.

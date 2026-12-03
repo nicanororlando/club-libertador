@@ -1,0 +1,96 @@
+# Promotion: deploy an already-verified version to n1, then (after approval) to prod. Also used for rollback.
+# Copied to .github/workflows/promote.yml by the Phase 0 "Delivery pipeline" roadmap item.
+# GitHub Environments n1 and prod require reviewers; prod is limited to main. Pin actions to current majors.
+# Polyrepo: if this repository doesn't own `automation` (see architecture.md), replace each verify-* job with a step that runs
+#   gh workflow run automation.yml -R <owner-repo> -f target-env=<env> -f grep='<filter>' [-f expected-version=<sha>]
+# (token with actions:write on the owner repository) and waits for it with `gh run watch --exit-status`.
+# Pass expected-version only when this repository deploys the component behind /api (its /api/health reports this SHA).
+# Lean mode (no n1, playbooks/delivery.md › Environment modes): delete deploy-n1, verify-n1, and perf-n1; set the target options to [prod];
+#   make deploy-prod need only `check` (if: inputs.target == 'prod'). k6 then runs on n2a on demand.
+# Lean start (playbooks/hosting.md): until the prod backend go-live, guard the backend deploy steps with `if: vars.PROD_BACKEND_ENABLED == 'true'`.
+name: promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: 'Full 40-character commit SHA to deploy', required: true }
+      target: { type: choice, options: [n1, prod], default: n1, description: 'n1 = n1 only; prod = n1 then prod (rollback: prod only)' }
+      rollback: { type: boolean, default: false, description: 'Redeploy a previously promoted version: deploys only the target, verifies with @smoke' }
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+
+# One promotion at a time, held across deploy AND verification. Cancel a run waiting for approval before an urgent rollback.
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: '${{ github.token }}', SHA: '${{ inputs.version }}' }
+    steps:
+      - name: Eligible version (passed n2a; for rollback, previously promoted)
+        run: |
+          wf=$([ "${{ inputs.rollback }}" = "true" ] && echo promote.yml || echo deploy.yml)
+          n=$(gh run list -R "$GITHUB_REPOSITORY" --workflow "$wf" --commit "$SHA" --status success --json databaseId --jq length)
+          [ "$n" -gt 0 ] || { echo "$SHA has no successful $wf run"; exit 1; }
+
+  deploy-n1:
+    needs: check
+    if: ${{ !(inputs.rollback && inputs.target == 'prod') }}
+    runs-on: ubuntu-latest
+    environment: { name: n1, url: 'https://<app>n1.com' }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ inputs.version }}' }
+      # [If the project has `infra`: terraform -chdir=infra/envs/n1 init && apply -auto-approve (plan reviewed on the PR)]
+      # [Verify provenance: gh attestation verify oci://<image>@<digest> -R ${{ github.repository }}]
+      # [OIDC login; run migrations for this version; deploy the published artifacts tagged ${{ inputs.version }}]
+
+  verify-n1:
+    needs: deploy-n1
+    uses: ./.github/workflows/automation.yml
+    with:
+      target-env: n1
+      grep: ${{ inputs.rollback && '@smoke' || '@smoke|@regression' }}
+      expected-version: ${{ inputs.version }}
+    secrets: inherit
+
+  perf-n1:
+    name: performance (k6, n1)
+    needs: verify-n1
+    if: ${{ !inputs.rollback }}
+    runs-on: ubuntu-latest
+    environment: automation-n1 # edge-access secret; no reviewers
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ inputs.version }}' }
+      - name: k6 thresholds (automation/perf/*.js)
+        env:
+          BASE_URL: 'https://<app>n1.com'
+          EDGE_ACCESS_HEADER: ${{ secrets.EDGE_ACCESS_HEADER }}
+          EDGE_ACCESS_TOKEN: ${{ secrets.EDGE_ACCESS_TOKEN }}
+        run: |
+          shopt -s nullglob
+          for s in automation/perf/*.js; do
+            docker run --rm -i -e BASE_URL -e EDGE_ACCESS_HEADER -e EDGE_ACCESS_TOKEN grafana/k6:latest run - < "$s"
+          done
+
+  deploy-prod:
+    needs: [check, verify-n1, perf-n1]
+    if: ${{ always() && inputs.target == 'prod' && needs.check.result == 'success' && ((needs.verify-n1.result == 'success' && needs.perf-n1.result == 'success') || (inputs.rollback && needs.verify-n1.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    environment: { name: prod, url: 'https://<app>.com' }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ inputs.version }}' }
+      # [Same steps as n1, against prod]
+
+  verify-prod:
+    needs: deploy-prod
+    uses: ./.github/workflows/automation.yml
+    with: { target-env: prod, grep: '@readonly', expected-version: '${{ inputs.version }}' }
+    secrets: inherit

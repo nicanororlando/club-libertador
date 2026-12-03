@@ -1,0 +1,1 @@
+Load-test the whole system on n2a with production-like volume, then go live: prod Atlas Flex with snapshots and a restore test, prod Auth0 with a custom email provider, prod infrastructure and secrets, `PROD_BACKEND_ENABLED`, the `delivery.md` checklist, DEC-007 review and a full security review.

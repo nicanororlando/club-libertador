@@ -1,0 +1,1 @@
+Admin moderation of the catalog: business list, edit, suspend and activate (hiding promotions, publishing events), promotion list, create on behalf, edit, delete and image, catalog stats, and the `/admin/comercios` and `/admin/promociones` pages.

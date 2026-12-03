@@ -1,0 +1,24 @@
+# Tasks: Admin Members
+
+- [ ] 1. Admin automation account `standard`
+  - [x] 1.1 Record the baseline (no admin automation account) and write `docs/runbooks/automation-accounts.md`
+  - [x] 1.2 Add `automation-admin@clublibertador.com` to the n2a `auth0` module; the owner enrolls OTP and stores `AUTOMATION_ADMIN_*` secrets; add the names to `delivery.md`
+    - `automation_users` in `infra/envs/n2a/n2a.auto.tfvars` (generated password, write-only on the user, output `automation_passwords`); names already in `delivery.md` › Automation. ⚠️ Pending owner: apply, copy the secrets, enroll the OTP (`docs/runbooks/automation-accounts.md`).
+  - [ ] 1.3 Verify the account can sign in with OTP on n2a
+    - ⚠️ Pending owner: after the n2a tenant exists and the OTP is enrolled.
+- [x] 2. Members admin API `strong`
+  - [x] 2.1 Write tests: list (search prefix, accents, status filters incl. COMPLIMENTARY, paging, sort, 400s), detail 404, complimentary grant (extends from the later date, plan, 409 on version), end complimentary, admin grant/revoke (409 own, Auth0 sync via outbox), stats, `Admin` policy without MFA → 403, audit entries
+  - [x] 2.2 Implement `nameKey`, indexes and migration `members-002-name-key`
+  - [x] 2.3 Implement the admin services and routes of `api-spec.md`; update `openapi/v1.json`
+  - [x] 2.4 Verify all tests pass
+- [x] 3. Admin area web `standard`
+  - [x] 3.1 Write tests: `DataTable` (sort, empty, loading, error, keyboard), admin layout and guard, dashboard cards failing independently, `/admin/socios` search, drawer, grant and toggle dialogs; mocked e2e
+  - [x] 3.2 Implement `DataTable`, the admin layout (lazy chunk), the dashboard and `/admin/socios`
+    - `/admin` is a layout route (`AdminLayout` chunk) with `Resumen` and `Socios`; the dashboard's "Socios" card is a `DashboardCard` (own `ErrorBoundary` + `Suspense`). The list pages with "Cargar más" at every width (no numbered pager); sort by `Alta` or `Email` on the server. New UI primitives: `DataTable`, `Drawer`, `ConfirmDialog`, `SelectField`, `Tabs`.
+  - [x] 3.3 Verify the web gate passes
+    - Gate green on 2026-12-02 (198 unit tests, 63 e2e passed + 1 skipped, `check:bundle` ok). ⚠️ Local substitute: verified against mocked APIs (MSW, `page.route()`); with the local stack an admin signs in at `/ingresar` as `admin@club.local` (DEC-010) instead of Auth0 + MFA.
+- [x] 4. Automation `standard`
+  - [x] 4.1 Write the `adminPage`/`adminRequest` fixture with `otplib`, `api/admin-members.spec.ts` and `ui/admin-members.spec.ts`
+    - `otplib` answers the OTP challenge only on Auth0 (`AUTOMATION_ADMIN_TOTP_SECRET`); local DevAuth tokens already carry the MFA claim. ⚠️ Pending owner: the n2a run needs `AUTOMATION_ADMIN_*` (task 1).
+  - [x] 4.2 Grant admin to the automation account in the local database (`BOOTSTRAP_ADMIN_EMAIL` or `/admin/socios`; the owner repeats it on n2a after merge) ⚠️ Local substitute: `admin@club.local` through `BOOTSTRAP_ADMIN_EMAIL`. ⚠️ Pending owner: grant admin to `automation-admin@clublibertador.com` on n2a after merge
+  - [x] 4.3 Verify against the local stack

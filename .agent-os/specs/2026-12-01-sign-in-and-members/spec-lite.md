@@ -1,0 +1,1 @@
+Auth0 sign-in (email + password, Google, email code) configured as code; members created on first request with entitlements (plan, subscription, admin) resolved per request; the web session, guards and navigation; verification resend, admin bootstrap and a client-errors endpoint.

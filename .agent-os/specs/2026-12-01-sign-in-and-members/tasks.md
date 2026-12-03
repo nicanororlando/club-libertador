@@ -1,0 +1,34 @@
+# Tasks: Sign-in and Members
+
+- [ ] 1. Auth0 as code `strong`
+  - [x] 1.1 Write Terraform validations/checks (callbacks are HTTPS except `web-local`, RS256 only, refresh rotation on)
+    - `check "auth0_urls"`, postconditions (RS256, rotation), host/tenant validations; `infra/modules/auth0/tests/auth0.tftest.hcl` (mocked provider: HTTPS URLs, localhost-only `web-local`, RS256, rotation, the four claims of `ClubClaims`, MFA for admins, Spanish locale, Google only with credentials).
+  - [x] 1.2 Implement `infra/modules/auth0` (connections, Universal Login `es`, API, SPA apps, M2M app, `club-claims` Action with MFA for admins, custom domain + CNAME, automation user) for n2a; prod behind `backend_enabled`
+  - [ ] 1.3 Apply the n2a tenant with `infra-apply.yml` from the spec branch; confirm the custom-domain open question and record the outcome
+    - Module notes: email + password works on first apply; passwordless email (6 digits, 5 min); `google-oauth2` declared but created only when `google_client_id` is set (secret write-only via `AUTH0_GOOGLE_CLIENT_SECRET`); breached-password detection on for prod only (plan-dependent); optional custom email provider with Spanish templates. Custom domain: Auth0's free plan includes one once a card is on file; without it set `auth0_custom_domain = ""` (`docs/runbooks/auth0-setup.md`). ⚠️ Pending owner: create the tenant and Terraform client, run `infra-apply.yml`, record the outcome.
+  - [ ] 1.4 Verify sign-in with each method on the n2a tenant's Universal Login
+    - ⚠️ Pending owner: after 1.3 (auth0-setup.md › Verify); Google after its credentials exist.
+- [x] 2. Members module and entitlements `strong`
+  - [x] 2.1 Write tests: entitlement rule (every branch with `FakeTimeProvider`), resolution middleware (insert once under a parallel race, tombstone → 401, claim refresh), policies and failure codes, Auth0 management client (200/404/5xx/timeout, no POST retry), admin bootstrap job, client-errors validation and limits
+  - [x] 2.2 Implement `members` collection, indexes, `deletedSubjects`, `IEntitlements`, `IMemberDirectory`
+  - [x] 2.3 Implement `MemberResolutionMiddleware`, `ICurrentUser` extension and the policies
+  - [x] 2.4 Implement the Auth0 management client, `AdminRoleService` with the outbox handler, and the bootstrap job
+  - [x] 2.5 Implement `GET /users/me`, `POST /users/me/verification-email`, `POST /client-errors` (registered in `AnonymousEndpoints.cs`); update `openapi/v1.json`
+  - [x] 2.6 Verify all tests pass
+- [x] 3. Web session `standard`
+  - [x] 3.1 Write tests: `http.ts` auth modes (bearer 401 → login, device/none 401 → error), `useMe`, guards and redirects, navigation per role, verify-email page states; mocked e2e sign-in redirect
+  - [x] 3.2 Add `@auth0/auth0-react` with settings from `/config.json`, `/callback`, sign-in and sign-out
+    - ⚠️ A real sign-in can't be verified yet: pending Auth0 tenant (spec 07 task 1). Without Auth0 settings in `config.json` the app runs signed out and "Ingresar" shows "El ingreso no está configurado en este entorno"; unit tests mock `@auth0/auth0-react` and the e2e specs mock the tenant (`e2e/mocks.ts`). The tenant needs `https://{host}/cuenta/eliminada` in Allowed Logout URLs (spec 10).
+  - [x] 3.3 Implement `features/session`, `RequireAccess`, navigation, `/verificar-email`; error reporter posts to `/api/v1/client-errors`
+  - [x] 3.4 Add the Auth0 domain to the CSP; generate API types from `openapi/v1.json`
+    - `npm run gen:api` (pinned `openapi-typescript` through `npx`) writes `src/services/api-schema.generated.ts`; `/users/me`, `/users/me/verification-email`, `/client-errors` and `/plans` use the generated types. ⚠️ switch to generated types once club-api publishes these endpoints: `GET /users/me/export` and `DELETE /users/me` (spec 10) are hand-written in `src/services/api-types.ts`. The CSP allows `auth.n2a.clublibertador.com` and `auth.clublibertador.com`; revisit if the custom-domain open question ends without custom domains.
+  - [x] 3.5 Verify the web gate passes
+  - ⚠️ Local substitute: local sign-in (DEC-010). `public/config.json` sets `identityProvider: "local"`; `LocalSessionProvider` (own lazy chunk, kept out of the entry chunk by `check:bundle`) signs in against the API's `/api/dev-auth/*` on the `/ingresar` page (Ingresar / Crear cuenta; "Continuar con Google" shown disabled, "Disponible próximamente"). With Auth0, `signIn` takes an optional `connection` (`google-oauth2`) for a later Google button. Real Auth0 sign-in stays pending the tenant (task 1).
+- [x] 4. Automation and measured facts `standard`
+  - [x] 4.1 Write `setup/auth.setup.ts`, `ui/sign-in.spec.ts`, `api/me.spec.ts` with `READONLY_AUTH_ALLOWLIST`
+    - The setup project signs in each role once per run (`.auth/{env}/`, git-ignored) and feeds the `memberRequest`/`adminRequest`/`adminPage` fixtures; `READONLY_AUTH_ALLOWLIST` (the tenant's `/u/login`, `/oauth/token`, `/authorize`, from `/config.json`) is the only exception of the browser and API write guards, proven by guard tests. ⚠️ Pending owner: the Auth0 path (Universal Login with `AUTOMATION_USER`) is written but runs only once the n2a tenant exists (task 1).
+  - [x] 4.2 Run them against the local stack
+    - ⚠️ Local substitute: DevAuth (DEC-010). Locally the setup signs in `admin@club.local` / `socio@club.local` (`LOCAL_DEMO_PASSWORD` in `automation/.env.local`) and runs the idempotent seed; the browser's `/api/dev-auth/session` restore is answered by the suite's session broker, because the API rate-limits `/api/dev-auth/*` at 5 per minute per IP (reported). Measured 2026-12-02: full local run 49 passed + 1 skipped in 55 s to 1.6 min (the spread is the rate-limit waits).
+  - [x] 4.3 Update `club-api.overview.instructions.md` (policies and entitlement rule) and `web.overview.instructions.md` (session, guards, auth modes)
+    - Both parts done: web (session, auth modes, guards, `launchMode`, `gen:api`, lazy Auth0, dev-only MSW) and club-api (policies and codes, entitlement rule location, caller fields, fail-closed rate limits, reference data seeder).
+  - [x] 4.4 Verify all gates pass (automation gate green; `--list` = 50 tests local, 39 on n2a with `@smoke|@regression`, 26 on prod)

@@ -1,0 +1,1 @@
+Create `deploy.yml` (build once, publish web bundle and API image with SBOM and provenance, apply and deploy n2a, automation and ZAP) and lean `promote.yml` (approved prod promotion and rollback), repository settings, Grafana dashboards, alerts and runbooks.

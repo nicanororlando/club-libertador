@@ -1,0 +1,1 @@
+The admin area shell and dashboard, plus member administration: search and detail, complimentary access (1–24 months, with a plan, no Mercado Pago), admin role grant and revoke synced to Auth0 for MFA, and an audit log.

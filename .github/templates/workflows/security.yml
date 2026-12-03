@@ -1,0 +1,91 @@
+# Security gates (see .github/playbooks/security.md). Copied to .github/workflows/security.yml by the Phase 0 "Security CI" item.
+# Runs on PRs and pushes, weekly, and as a required step of deploy.yml (workflow_call), so nothing deploys past a failed gate.
+# Repository variables: CODEQL_ENABLED=true when CodeQL is available (public repo or GitHub Code Security), otherwise Semgrep CE runs;
+# GHAS_ENABLED=true to run Dependency Review on PRs. Pin images to a release tag or digest, actions to current majors.
+name: security
+
+on:
+  push:
+    branches-ignore: [main] # main is covered by deploy.yml calling this workflow
+  pull_request:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: security / secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest detect --source=/repo --redact --exit-code 1
+
+  dependencies:
+    name: security / dependencies (osv-scanner)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:latest scan source -r /src
+
+  licenses:
+    name: security / licenses (osv-scanner)
+    runs-on: ubuntu-latest
+    env:
+      ALLOWED: ${{ vars.ALLOWED_LICENSES || 'MIT,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,0BSD,MPL-2.0,Unlicense,CC0-1.0,Python-2.0' }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:latest scan source --licenses="$ALLOWED" -r /src
+
+  filesystem:
+    name: security / filesystem and iac (trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker run --rm -v "$PWD:/src" aquasec/trivy:latest fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed /src
+
+  dependency-review:
+    name: security / dependency review
+    if: github.event_name == 'pull_request' && vars.GHAS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions: { contents: read, pull-requests: read }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v4
+        with: { fail-on-severity: high }
+
+  codeql:
+    name: security / sast (codeql ${{ matrix.language }})
+    if: vars.CODEQL_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions: { contents: read, actions: read, security-events: write }
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [<languages>] # e.g. javascript-typescript, java-kotlin, csharp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with: { languages: '${{ matrix.language }}', queries: security-extended }
+      - uses: github/codeql-action/autobuild@v4
+      - uses: github/codeql-action/analyze@v4
+      - name: Fail on open critical/high alerts for this ref
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          for s in critical high; do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/code-scanning/alerts?ref=$GITHUB_REF&state=open&severity=$s&per_page=100" --jq length)
+            [ "$n" -eq 0 ] || { echo "$n open $s code-scanning alerts"; exit 1; }
+          done
+
+  semgrep:
+    name: security / sast (semgrep)
+    if: vars.CODEQL_ENABLED != 'true'
+    runs-on: ubuntu-latest
+    container: semgrep/semgrep:latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: semgrep scan --config p/owasp-top-ten --config p/secrets --severity ERROR --error

@@ -1,0 +1,1 @@
+Nightly retention jobs per module (anonymize redemptions after 24 months, delete payments after 10 years, clean dead push subscriptions, alert on stuck deletions) and a complete retention table in `security.md` §3.

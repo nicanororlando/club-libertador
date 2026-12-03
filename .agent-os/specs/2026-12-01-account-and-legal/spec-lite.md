@@ -1,0 +1,1 @@
+Terms and privacy pages, an account page, a personal-data export aggregated from every module, and self-service account deletion that cancels Mercado Pago, deletes the Auth0 user and erases or anonymizes data in each module.

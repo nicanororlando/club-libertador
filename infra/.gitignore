@@ -1,0 +1,16 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+# Modules are tested with mocked providers (terraform test); only environment roots commit a lock file
+modules/**/.terraform.lock.hcl
+tfplan
+plan.txt

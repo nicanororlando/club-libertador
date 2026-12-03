@@ -1,0 +1,1 @@
+Create `automation/`: a Playwright + TypeScript suite for local, n2a and prod with read-only guards, starter health/home/header specs, a k6 health script, the `automation-ci.yml` gate and the reusable `automation.yml` runner.

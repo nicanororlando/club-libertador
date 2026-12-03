@@ -1,0 +1,1 @@
+Live member credential: `POST /users/me/credential` issues a signed single-use QR token and two rotating Spanish words (45 s validity, renewed every 25 s) for entitled members, stored in the redemption module; `/credencial` shows it full screen with a live clock, animation and wake lock.

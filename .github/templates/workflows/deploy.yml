@@ -1,0 +1,90 @@
+# Integration delivery: every push to main builds once, passes the security gates, and deploys to n2a.
+# Copied to .github/workflows/deploy.yml by the Phase 0 "Delivery pipeline" roadmap item. Promotion to n1/prod is promote.yml.
+# Replace <app>; add one build/publish and one deploy step per component; pin actions to current majors (third-party to a SHA).
+# Polyrepo: if this repository doesn't own `automation` (see architecture.md), replace each verify-* job with a step that runs
+#   gh workflow run automation.yml -R <owner-repo> -f target-env=<env> -f grep='<filter>' [-f expected-version=<sha>]
+# (token with actions:write on the owner repository) and waits for it with `gh run watch --exit-status`.
+# Pass expected-version only when this repository deploys the component behind /api (its /api/health reports this SHA).
+name: deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write      # publish immutable artifacts (e.g. container images) tagged with the commit SHA
+  id-token: write      # OIDC login to the cloud provider and signing of attestations
+  attestations: write  # build provenance + SBOM attestations (public repos, or GitHub Enterprise Cloud for private)
+
+concurrency:
+  group: deploy-n2a
+  cancel-in-progress: false
+
+jobs:
+  security:
+    uses: ./.github/workflows/security.yml
+    permissions: { contents: read, actions: read, security-events: write, pull-requests: read }
+    secrets: inherit
+
+  build:
+    name: build and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # [Per component: set up the runtime, run its validation gate, build, and publish an IMMUTABLE artifact
+      #  versioned by ${{ github.sha }} to durable storage (container registry, package feed, or a release asset).
+      #  Never rely on workflow-run artifacts for promotion or rollback: they expire and are tied to one run.]
+      # [Per container image, before pushing it:
+      #  docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image \
+      #    --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed <image>:${{ github.sha }} ]
+      # [Per artifact, after publishing (subject-name = image name, subject-digest = pushed digest):
+      #  - uses: anchore/sbom-action@v0        with: { image: '<image>@<digest>', format: spdx-json, output-file: sbom.spdx.json }
+      #  - uses: actions/attest-sbom@v2        with: { subject-name: <image>, subject-digest: <digest>, sbom-path: sbom.spdx.json, push-to-registry: true }
+      #  - uses: actions/attest-build-provenance@v2  with: { subject-name: <image>, subject-digest: <digest>, push-to-registry: true } ]
+
+  infra-n2a:
+    needs: [security, build]
+    runs-on: ubuntu-latest
+    environment: n2a
+    steps:
+      - uses: actions/checkout@v7
+      # [Only if the project has an `infra` component: OIDC login; terraform -chdir=infra/envs/n2a init && apply -auto-approve
+      #  (a plan was reviewed on the PR). Delete this job otherwise.]
+
+  deploy-n2a:
+    needs: [security, build, infra-n2a]
+    runs-on: ubuntu-latest
+    environment: { name: n2a, url: 'https://<app>n2a.com' }
+    steps:
+      - uses: actions/checkout@v7
+      # [Verify provenance before deploying each artifact: gh attestation verify oci://<image>@<digest> -R ${{ github.repository }}]
+      # [OIDC login; run backward-compatible migrations; deploy version ${{ github.sha }} of each component]
+
+  verify-n2a:
+    needs: deploy-n2a
+    uses: ./.github/workflows/automation.yml
+    with: { target-env: n2a, grep: '@smoke|@regression', expected-version: '${{ github.sha }}' }
+    secrets: inherit
+
+  dast-n2a:
+    needs: deploy-n2a
+    runs-on: ubuntu-latest
+    environment: automation-n2a # provides the edge-access secret; no reviewers
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v7
+      - name: OWASP ZAP baseline (passive)
+        uses: zaproxy/action-baseline@v0.14.0 # check for the latest release when copying
+        env:
+          ZAP_AUTH_HEADER: ${{ secrets.EDGE_ACCESS_HEADER }}
+          ZAP_AUTH_HEADER_VALUE: ${{ secrets.EDGE_ACCESS_TOKEN }}
+          ZAP_AUTH_HEADER_SITE: '<app>n2a.com'
+        with:
+          target: 'https://<app>n2a.com'
+          rules_file_name: '.zap/rules.tsv'
+          fail_action: true # fail the job on findings...
+          cmd_options: '-I' # ...but only for rules set to FAIL in rules.tsv, not warnings
+          allow_issue_writing: false
+      # [Verify the scan reached the app, not the access gate: the report lists app URLs with 200 responses]

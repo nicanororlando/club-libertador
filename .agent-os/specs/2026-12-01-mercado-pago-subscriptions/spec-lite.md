@@ -1,0 +1,1 @@
+Monthly Mercado Pago subscriptions in a billing module: checkout (trial once per member), signed idempotent webhooks, pause/resume/cancel/plan change, failed-payment handling, reconciliation jobs, member state updated through events, and the `/membresia` page with a "Botón de baja".

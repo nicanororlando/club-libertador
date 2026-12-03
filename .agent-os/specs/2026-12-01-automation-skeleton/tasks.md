@@ -1,0 +1,21 @@
+# Tasks: Automation Skeleton
+
+- [x] 1. Scaffold the suite `standard`
+  - [x] 1.1 Record the baseline (no `automation/`) and write `fixtures/guards.spec.ts` (untagged test fails under readonly, POST aborted, `dataFactory` throws)
+  - [x] 1.2 `npm init playwright@latest automation` (TypeScript); add `@axe-core/playwright`, `dotenv`, oxlint, Prettier; scripts of the profile
+  - [x] 1.3 Add `config/environments.ts` (local, n2a, prod subdomains), `playwright.config.ts` (projects `ui-desktop`, `ui-mobile`, `api`, `security`; edge headers incl. the optional second pair), `fixtures/test.ts` with the guards and `dataFactory`, lint rule against importing `@playwright/test` outside `fixtures/`, `.env.example`, git-ignores
+  - [x] 1.4 Verify the guard tests pass locally
+- [x] 2. Starter specs and performance `standard`
+  - [x] 2.1 Write `api/health.spec.ts`, `ui/home.spec.ts`, `security/headers.spec.ts`, `security/unauthenticated.spec.ts` with the tags of the technical spec (`@backend` where `club-api` is needed)
+  - [x] 2.2 Add `perf/health.js` (k6) refusing prod
+  - [x] 2.3 Verify `npx playwright test` passes against the local stack (web `npm run dev` + club-api)
+    - 2026-12-01: 9 passed, 1 skipped by design (web header baseline comes from the edge, not the Vite dev server) in 10 s.
+- [ ] 3. Workflows `light`
+  - [x] 3.1 Record the baseline: no automation workflows
+  - [x] 3.2 Copy `ci.yml` → `.github/workflows/automation-ci.yml` and `run.yml` → `.github/workflows/automation.yml` (inputs n2a/prod, lean schedules: hourly prod `@readonly`, nightly n2a `@regression`)
+  - [ ] 3.3 Verify `automation-ci.yml` runs green
+    - ⚠️ pending first push (both workflows pass actionlint locally)
+- [x] 4. Update instructions with measured facts `light`
+  - [x] 4.1 Record gate duration and test counts
+  - [x] 4.2 Update `automation.overview.instructions.md` (Commands, `@backend` tag row, second edge-header pair if kept)
+  - [x] 4.3 Verify the gate passes

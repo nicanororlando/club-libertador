@@ -1,0 +1,94 @@
+# Security gates (see .github/playbooks/security.md and DEC-005).
+# Runs on PRs and pushes, weekly, and as a required step of deploy.yml (workflow_call), so nothing deploys past a failed gate.
+# Repository variables: CODEQL_ENABLED=true turns on CodeQL and GHAS_ENABLED=true the dependency review; both need
+# GitHub Code Security on a private repository and are free on a public one. Without CODEQL_ENABLED, semgrep runs
+# instead. The required checks on main (infra/bootstrap/variables.tf) must name the jobs that run with these values.
+# Scanner images are pinned to a release tag plus its immutable digest (Dependabot doesn't track `docker run` images):
+# bump tag and digest together each quarter (resolve the digest from the registry for the new tag).
+name: security
+
+on:
+  push:
+    branches-ignore: [main] # main is covered by deploy.yml calling this workflow
+  pull_request:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: security / secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f detect --source=/repo --redact --exit-code 1
+
+  dependencies:
+    name: security / dependencies (osv-scanner)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde scan source -r /src
+
+  licenses:
+    name: security / licenses (osv-scanner)
+    runs-on: ubuntu-latest
+    env:
+      ALLOWED: ${{ vars.ALLOWED_LICENSES || 'MIT,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,0BSD,MPL-2.0,Unlicense,CC0-1.0,Python-2.0,OFL-1.1,BlueOak-1.0.0,CC-BY-4.0' }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde scan source --config=/src/osv-scanner.toml --licenses="$ALLOWED" -r /src
+
+  filesystem:
+    name: security / filesystem and iac (trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker run --rm -v "$PWD:/src" aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed /src
+
+  dependency-review:
+    name: security / dependency review
+    if: github.event_name == 'pull_request' && vars.GHAS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions: { contents: read, pull-requests: read }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v5
+        with: { fail-on-severity: high }
+
+  codeql:
+    name: security / sast (codeql ${{ matrix.language }})
+    if: vars.CODEQL_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions: { contents: read, actions: read, security-events: write }
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [csharp, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v7
+      # build-mode none: buildless analysis, so the runner needs neither the .NET 10 SDK nor npm installs
+      - uses: github/codeql-action/init@v4
+        with: { languages: '${{ matrix.language }}', queries: security-extended, build-mode: none }
+      - uses: github/codeql-action/analyze@v4
+      - name: Fail on open critical/high alerts for this ref
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          for s in critical high; do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/code-scanning/alerts?ref=$GITHUB_REF&state=open&severity=$s&per_page=100" --jq length)
+            [ "$n" -eq 0 ] || { echo "$n open $s code-scanning alerts"; exit 1; }
+          done
+
+  semgrep:
+    name: security / sast (semgrep)
+    if: vars.CODEQL_ENABLED != 'true'
+    runs-on: ubuntu-latest
+    container: semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
+    steps:
+      - uses: actions/checkout@v7
+      - run: semgrep scan --config p/owasp-top-ten --config p/secrets --severity ERROR --error

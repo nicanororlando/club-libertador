@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>ClubLibertador.Api</RootNamespace>
+    <UserSecretsId>club-libertador-club-api</UserSecretsId>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <!-- The health version: the commit SHA passed by CI (-p:SourceRevisionId=...), "local" otherwise. -->
+  <ItemGroup Condition="'$(SourceRevisionId)' != ''">
+    <AssemblyMetadata Include="SourceRevisionId" Value="$(SourceRevisionId)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
+    <PackageReference Include="MongoDB.Driver" />
+    <PackageReference Include="MongoDB.Driver.Core.Extensions.DiagnosticSources" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
+  </ItemGroup>
+
+  <!-- The credential's word lists (spec 17); WithCulture=false keeps the "es-AR" in the name from making them satellite resources. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Modules\Redemption\Features\Credentials\Words\*.txt" WithCulture="false" LogicalName="credential-words/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- The local settings (DEC-010 substitutes on, the demo accounts' password) never ship: not in the publish output, so not in the image.
+       dotnet run and the tests read them from the project folder. -->
+  <ItemGroup>
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ClubLibertador.UnitTests" />
+    <InternalsVisibleTo Include="ClubLibertador.IntegrationTests" />
+    <!-- NSubstitute proxies of internal interfaces (repositories) in unit tests. -->
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
+  </ItemGroup>
+
+</Project>

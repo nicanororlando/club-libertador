@@ -1,0 +1,30 @@
+# Tasks: Security CI
+
+- [ ] 1. Security workflow `standard`
+  - [x] 1.1 Record the baseline (no `security.yml`) and prepare a scratch branch with a fake secret to prove the gate fails
+    - Baseline: no workflows. Local proof with gitleaks v8.30.1: history (main) and working tree clean; a scratch folder with a fake AWS key fails (exit 1); the same key in `.env.example` passes (allowlist).
+  - [x] 1.2 Copy `.github/templates/workflows/security.yml`, set CodeQL languages `csharp`, `javascript-typescript`, pin third-party actions to SHAs, minimal permissions, `workflow_call`
+    - All actions are GitHub-owned (majors kept); scanner images pinned to release tags (gitleaks v8.30.1, osv-scanner v2.7.1, trivy 0.77.0, semgrep 1.187.0); CodeQL uses `build-mode: none`; `dependency-review-action@v5`.
+  - [x] 1.3 Add `.gitleaks.toml`; set repository variables `CODEQL_ENABLED=true`, `GHAS_ENABLED=true`
+    - ⚠️ pending first push: the repository variables are set in GitHub by the owner (the repository doesn't exist on GitHub yet).
+  - [ ] 1.4 Verify the jobs pass on `main` and `security / secrets` fails on the scratch PR (then close it)
+    - ⚠️ pending first push (verified locally with gitleaks, see 1.1).
+- [ ] 2. Dependabot and ZAP rules `light`
+  - [x] 2.1 Record the baseline ecosystems in the repository
+    - npm (`apps/web`, `automation`), NuGet and Docker (`services/club-api`), GitHub Actions; no Terraform yet.
+  - [x] 2.2 Add `.github/dependabot.yml` (npm ×2, nuget, github-actions, terraform ×3, docker) and `.zap/rules.tsv`
+    - Terraform entries deferred to spec 04 (their folders don't exist; Dependabot reports missing directories as errors).
+  - [ ] 2.3 Verify Dependabot opens its first PRs or reports no updates
+    - ⚠️ pending first push.
+- [ ] 3. API contract gate `light`
+  - [x] 3.1 Write a scratch change removing a field from `openapi/v1.json` to prove the check fails
+    - Local proof with oasdiff 1.41.0: removing `/api/health` and `ApiError.code` → 2 errors, exit 1; unchanged contract → exit 0.
+  - [x] 3.2 Add the `oasdiff breaking` step to `club-api-ci.yml` (PRs only, skipped when the base file is missing)
+    - `oasdiff/oasdiff-action/breaking` pinned to the v0.2.3 commit SHA, `review: 'false'` (the contract is never uploaded to oasdiff.com), no PR comment token.
+  - [ ] 3.3 Verify it fails on the scratch PR and passes on `main`
+    - ⚠️ pending first push (verified locally, see 3.1).
+- [ ] 4. Update instructions with measured facts `light`
+  - [ ] 4.1 Record first-run durations and findings
+    - ⚠️ pending first push.
+  - [x] 4.2 Update `copilot-instructions.md` › Build & Validation with the `security / ...` jobs and the contract check
+  - [ ] 4.3 Verify all workflows are green

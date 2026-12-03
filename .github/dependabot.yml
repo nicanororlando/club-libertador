@@ -1,0 +1,36 @@
+# One entry per component ecosystem plus github-actions (.github/templates/dependabot.yml).
+# Not tracked here, bumped by hand: scanner and ZAP images pinned by digest (security.yml, deploy.yml) and wrangler
+# (infra/scripts/deploy-web.sh).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: npm # web (web-react)
+    directory: /apps/web
+    schedule: { interval: weekly }
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+  - package-ecosystem: npm # automation (automation-playwright)
+    directory: /automation
+    schedule: { interval: weekly }
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+  - package-ecosystem: nuget # club-api (net-services)
+    directory: /services/club-api
+    schedule: { interval: weekly }
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+  - package-ecosystem: docker # club-api base images
+    directory: /services/club-api
+    schedule: { interval: weekly }
+  # infra (infra-terraform): the roots (provider constraints and committed lock files) and the modules (their
+  # constraints), in one grouped PR so a root and the modules it calls move together.
+  - package-ecosystem: terraform
+    directories:
+      - /infra/bootstrap
+      - /infra/envs/*
+      - /infra/modules/*
+    schedule: { interval: weekly }
+    groups:
+      terraform-providers: { patterns: ['*'] }

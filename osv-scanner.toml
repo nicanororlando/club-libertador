@@ -1,0 +1,7 @@
+# osv-scanner overrides (security.yml passes this file with --config). Each entry needs a reason; see DEC-009.
+
+[[PackageOverrides]]
+name = "NetArchTest.Rules"
+ecosystem = "NuGet"
+license.override = ["MIT"]
+reason = "Test-only dependency; the 1.3.2 package has no license metadata, upstream LICENSE is MIT (github.com/BenMorris/NetArchTest)."

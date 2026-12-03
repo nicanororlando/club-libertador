@@ -1,0 +1,18 @@
+# Dependabot template: copied to .github/dependabot.yml by the Phase 0 "Security CI" roadmap item.
+# Keep one entry per component ecosystem (npm, gradle, nuget, ...) plus github-actions; delete unused entries.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: npm # web-react, automation-playwright
+    directory: /<component-path>
+    schedule: { interval: weekly }
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+  - package-ecosystem: gradle # java-remote
+    directory: /<component-path>
+    schedule: { interval: weekly }
+  - package-ecosystem: nuget # net-services
+    directory: /<component-path>
+    schedule: { interval: weekly }

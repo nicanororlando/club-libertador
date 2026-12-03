@@ -1,0 +1,37 @@
+# Tasks: Infrastructure Foundation
+
+- [ ] 1. Bootstrap `strong`
+  - [x] 1.1 Write the verification checklist (role assignments, federated credentials, workspaces) as a script `infra/bootstrap/verify.ps1`
+    - Also checks the GitHub environments, branch protection and variables (delivery-pipeline 1.1 `--check`).
+  - [x] 1.2 Write `infra/bootstrap` (HCP Terraform workspaces with local execution, resource groups, Entra apps with GitHub federated credentials, least-privilege roles)
+    - Also: `id-club-api-<env>` identities (Key Vault Secrets User), provider registrations, the read-only custom role `clublibertador-terraform-plan` (Reader + secret reads a refresh needs), zone-wide Cloudflare settings (`modules/zone`: one ruleset per phase per zone, so not in `envs/*`) and the GitHub settings. Proposed DEC-011 (Key Vault, zone in bootstrap) awaits approval.
+  - [ ] 1.3 Owner applies it once with their own credentials; write `delivery.md` › Bootstrap (steps and outputs, no secrets)
+    - `delivery.md` › Bootstrap and `docs/runbooks/go-live-owner-checklist.md` §3 written. ⚠️ Pending owner: apply `infra/bootstrap` and record the outputs.
+  - [ ] 1.4 Verify with `verify.ps1`
+    - ⚠️ Pending owner: run `pwsh infra/bootstrap/verify.ps1` after the apply and the GitHub secrets (parses cleanly).
+- [ ] 2. Modules and environment roots `strong`
+  - [x] 2.1 Write Terraform validations (`variable` validations, `check` blocks for HTTPS-only and min replicas) and record the gate baseline on an empty layout
+    - Baseline: no `infra/` existed (nothing to lint). Validations on every input; `check` blocks `runtime_contract` (prod ≥ 1 replica, HTTPS only), `edge_contract` (non-prod behind Access), `auth0_urls`; preconditions/postconditions; `terraform test` with mocked providers in `envs/n2a`, `envs/prod`, `modules/edge`, `modules/auth0` (11 runs).
+  - [x] 2.2 Implement `modules/edge` (DNS, Pages, `api-proxy` Worker with origin secret, header transforms, WAF, Access + service token for n2a)
+  - [x] 2.3 Implement `modules/runtime` (Log Analytics, Container Apps env and app, probes on `/api/health/live` and `/api/health/ready`, GHCR registry secret)
+  - [x] 2.4 Implement `modules/data` (Atlas project, M0, scoped user, access list), `modules/secrets`, `modules/budget`
+    - `modules/secrets` is a Key Vault per environment (DEC-011, proposed): generated origin secret and credential signing key rotate by calendar quarter (two slots, current + previous), owner-set secrets start as write-only placeholders. Header transforms and WAF live in `modules/zone` (bootstrap). Atlas M0 offers no alert on database authentication failures (DEC-007 mitigation): flagged for the go-live review.
+  - [x] 2.5 Write `envs/n2a` and `envs/prod` (`backend_enabled` with `count` on runtime/data)
+    - `count` also on secrets, auth0 and observability; edge and budget always exist (every environment has a budget alert). With the backend disabled the Worker answers `/api/*` with a 404 envelope (Pages would otherwise serve the SPA fallback).
+  - [ ] 2.6 Verify the infra gate and `plan` for both environments (prod with `backend_enabled=false` lists only edge resources)
+    - Gate passes locally (fmt, tflint with `.tflint.hcl`, validate for n2a, prod and bootstrap, trivy 0 HIGH/CRITICAL, `terraform test`). ⚠️ Local substitute: plans verified with mocked providers (`envs/prod/tests/lean_start.tftest.hcl`: edge + budget only when disabled, full stack when enabled). ⚠️ Pending owner: real plans in `infra-ci.yml` once the credentials exist.
+- [ ] 3. CI and first n2a apply `standard`
+  - [x] 3.1 Write `automation/security/origin.spec.ts` (direct origin → 403 `origin_forbidden`, `/api/health/live` still 200; `@smoke @security @readonly @backend`, skipped locally and without `ORIGIN_DIRECT_URL`) ⚠️ Pending owner: `ORIGIN_DIRECT_URL` in `automation-n2a` (and `automation-prod` at go-live) and its wiring in `automation.yml`, then a run against n2a
+    - ⚠️ Pending: automation component (outside this infra/CI run). Terraform output `origin_direct_url` feeds `ORIGIN_DIRECT_URL`.
+  - [x] 3.2 Copy the profile `ci.yml` to `.github/workflows/infra-ci.yml` (gate + plans); add the manual `infra-apply.yml`
+    - Both call the reusable `terraform.yml`; n2a PR plans run in the `n2a` environment, prod PR plans use the read-only plan identity. actionlint + shellcheck clean.
+  - [ ] 3.3 Buy/confirm the domain zone in Cloudflare; run `infra-apply.yml` for n2a
+    - ⚠️ Pending owner: buy `clublibertador.com`, accounts and secrets (go-live-owner-checklist §1–6), then run `infra-apply.yml`.
+  - [ ] 3.4 Verify: Access PIN prompt on n2a, `/api/health` 200 behind it with HSTS and `noindex`, origin spec passes with the edge headers
+    - ⚠️ Pending owner: after the first apply and deploy (go-live-owner-checklist §6.4).
+- [ ] 4. Update instructions with measured facts `light`
+  - [ ] 4.1 Record gate duration and apply time
+    - Gate: about 3.5 minutes locally with cached providers (recorded in `infra.overview.instructions.md`). ⚠️ Pending owner: apply time from the first `infra-apply.yml` run.
+  - [x] 4.2 Update `infra.overview.instructions.md` (state backend, resource names, `backend_enabled`) and resolve the Access single-header question in spec 03's config
+    - Resolved: the Access application reads the service token from one header (`read_service_tokens_from_header = "X-Edge-Access-Token"`, value = the token JSON), so `EDGE_ACCESS_HEADER`/`EDGE_ACCESS_TOKEN` suffice and the `_2` pair in `automation.yml` stays unset (`delivery.md` › Automation).
+  - [x] 4.3 Verify the gate passes

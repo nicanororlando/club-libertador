@@ -1,0 +1,1 @@
+Member preferences (theme, text size, favorite categories first, notifications flag) and a new notifications module that sends at most one daily web push per member when a promotion is published in a favorite category.

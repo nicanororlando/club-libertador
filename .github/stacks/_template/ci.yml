@@ -1,0 +1,55 @@
+# GitHub Actions template for <component> (`<profile-id>`).
+# Copied to .github/workflows/<component>-ci.yml by the component's skeleton spec.
+# Pin each action to its current major version when copying.
+name: <component>
+
+on:
+  push:
+    branches-ignore: [main] # main is reached through PRs; deploy.yml re-runs every gate before deploying
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: <component>-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: <component> changes
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # Add every shared path this component depends on, e.g. |^packages/contracts/|^tsconfig\.base\.json$
+          PATHS: '^(<component-path>/|\.github/workflows/<component>-ci\.yml$)'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+             || git diff --name-only "$BASE" HEAD | grep -qE "$PATHS"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  validate:
+    name: <component> gate
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: <component-path>
+    steps:
+      - uses: actions/checkout@v7
+      # [Set up the runtime with dependency caching]
+      # [Install dependencies from the lockfile]
+      # [One step per validation-gate command, in the same order as the overview; tests produce a coverage report with an 80% floor]
+      # [PRs: pipx run diff-cover <report> --compare-branch=origin/${{ github.base_ref }} --fail-under=90 (checkout with fetch-depth: 0)]

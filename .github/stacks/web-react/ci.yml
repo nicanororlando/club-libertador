@@ -1,0 +1,96 @@
+# GitHub Actions template for <component> (`web-react`).
+# Copied to .github/workflows/<component>-ci.yml by the component's skeleton spec.
+# Pin each action to its current major version when copying.
+name: <component>
+
+on:
+  push:
+    branches-ignore: [main] # main is reached through PRs; deploy.yml re-runs every gate before deploying
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: <component>-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: <component> changes
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # Add every shared path this component depends on, e.g. |^packages/contracts/|^tsconfig\.base\.json$
+          PATHS: '^(<component-path>/|\.github/workflows/<component>-ci\.yml$)'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+             || git diff --name-only "$BASE" HEAD | grep -qE "$PATHS"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  validate:
+    name: <component> gate
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: <component-path>
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: <component-path>/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Unit and accessibility tests (coverage floor 80%)
+        run: npm run test:coverage
+
+      - name: Changed-lines coverage >= 90% (PRs)
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        # Run from the repo root so report paths and git paths match; add --src-roots <component-path> if the report uses component-relative paths.
+        run: pipx run diff-cover <component-path>/coverage/lcov.info --compare-branch=origin/${{ github.base_ref }} --fail-under=90
+
+      - name: Production build
+        run: npm run build
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: <component>-playwright-report
+          path: <component-path>/playwright-report/
+          retention-days: 14

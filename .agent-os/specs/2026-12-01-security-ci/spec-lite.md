@@ -1,0 +1,1 @@
+Add `security.yml` (gitleaks, CodeQL, Dependency Review, osv-scanner with licenses, Trivy), Dependabot for all ecosystems, `.zap/rules.tsv`, and an `oasdiff` breaking-change check for the club-api contract.

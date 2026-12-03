@@ -1,0 +1,1 @@
+Business registration and profile editing (one business per owner, Business/Premium plan required), owner-entitlement events from members that hide businesses of owners without an active business plan, the `/comercio` pages, seed data and personal-data export/erase.

@@ -1,0 +1,104 @@
+# Gate for the infra component (`infra-terraform`): format, lint, validate, IaC scan; n2a plan on PRs, prod plan from main.
+# From .github/stacks/infra-terraform/ci.yml, lean mode (n2a and prod, no n1). Third-party actions pinned to a SHA.
+name: infra
+
+on:
+  push:
+    branches-ignore: [main] # main is reached through PRs; deploy.yml applies n2a after merging
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: infra changes
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PATHS: '^(infra/|\.github/workflows/(infra-ci|infra-apply|terraform)\.yml$)'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+             || git diff --name-only "$BASE" HEAD | grep -qE "$PATHS"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  validate:
+    name: infra gate
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.66.0
+      - name: Format
+        run: terraform fmt -check -recursive
+      - name: Lint (every root and module, shared .tflint.hcl)
+        run: tflint --init && tflint --recursive --config "$PWD/.tflint.hcl"
+      - name: IaC misconfigurations (trivy)
+        run: docker run --rm -v "$PWD:/src" aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 config --severity HIGH,CRITICAL --exit-code 1 /src
+      - name: Validate each root (no backend)
+        run: for root in envs/*/ bootstrap/; do terraform -chdir="$root" init -backend=false -no-color && terraform -chdir="$root" validate -no-color; done
+      - name: Tests (terraform test with mocked providers, no credentials)
+        run: |
+          find . -name '*.tftest.hcl' -not -path '*/.terraform/*' | while read -r f; do dirname "$(dirname "$f")"; done | sort -u | while read -r dir; do
+            terraform -chdir="$dir" init -backend=false -no-color > /dev/null
+            terraform -chdir="$dir" test -no-color
+          done
+      - name: Shell scripts parse and pass their tests
+        run: |
+          for f in scripts/*.sh scripts/tests/*.sh; do bash -n "$f"; done
+          for f in scripts/tests/*.test.sh; do bash "$f"; done
+
+  # Pull requests from this repository only (forks get no secrets). n2a plans run in the n2a environment (its
+  # credentials already serve infra-apply.yml on branches).
+  plan-n2a:
+    name: infra plan (n2a)
+    needs: validate
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    permissions: { contents: read, id-token: write }
+    uses: ./.github/workflows/terraform.yml
+    with:
+      env: n2a
+      command: plan
+      github-environment: n2a
+    secrets: inherit
+
+  # Prod is planned only inside the prod environment (reviewer, main only): the plan reads the prod state and Key
+  # Vault, so no pull-request job gets that access. Run this workflow from main (workflow_dispatch) to review the
+  # prod plan of merged changes before promoting; promote.yml plans and guards again before it applies.
+  plan-prod:
+    name: infra plan (prod)
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    permissions: { contents: read, id-token: write }
+    uses: ./.github/workflows/terraform.yml
+    with:
+      env: prod
+      command: plan
+      github-environment: prod
+      backend-enabled: ${{ vars.PROD_BACKEND_ENABLED == 'true' && 'true' || 'false' }}
+    secrets: inherit

@@ -1,0 +1,79 @@
+# Gate for the AI component: lint, types, tests with coverage, changed-lines coverage, and smoke evals when AI behavior changes.
+# Copied to .github/workflows/<component>-ci.yml by its skeleton spec. Pin actions to current majors (third-party to a SHA).
+# Eval secrets (provider keys for a low-limit eval project) live in the GitHub Environment `ai-evals` (no reviewers).
+name: <component>
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: <component>-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: <component> changes
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+      evals: ${{ steps.diff.outputs.evals }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PATHS: '^(<component-path>/|\.github/workflows/<component>-ci\.yml$)'
+          EVAL_PATHS: '^<component-path>/(src/<package>/(prompts|graphs|retrieval|tools|llm)/|src/<package>/settings\.py$|evals/)'
+        run: |
+          files=$( [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ] && git diff --name-only "$BASE" HEAD || echo ALL )
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$files" = "ALL" ] || echo "$files" | grep -qE "$PATHS"; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || echo "$files" | grep -qE "$EVAL_PATHS"; then echo "evals=true" >> "$GITHUB_OUTPUT"; else echo "evals=false" >> "$GITHUB_OUTPUT"; fi
+
+  validate:
+    name: <component> gate
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: <component-path>
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pyright
+      - run: uv run pytest --cov=<package> --cov-report=xml --cov-fail-under=80
+      - name: Changed-lines coverage >= 90% (PRs)
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        run: pipx run diff-cover <component-path>/coverage.xml --compare-branch=origin/${{ github.base_ref }} --fail-under=90
+
+  evals:
+    name: <component> evals (smoke)
+    needs: [changes, validate]
+    if: needs.changes.outputs.evals == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ai-evals
+    defaults:
+      run:
+        working-directory: <component-path>
+    env:
+      # [Provider keys and model settings for the eval project, e.g. OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}]
+      EVAL_SUITE: smoke
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run python -m evals.run --suite "$EVAL_SUITE" --summary "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,35 @@
+# Tasks: Delivery Pipeline
+
+- [ ] 1. Repository settings and observability infrastructure `standard`
+  - [x] 1.1 Record the baseline settings (`gh api` branch protection, environments) and write `scripts/github-settings.sh` with a `--check` mode
+    - Baseline: no settings as code existed. Written as Terraform instead of a script (`infra/bootstrap/github.tf`: environments, reviewers, `main` protection with the required checks, non-secret variables); the `--check` is `terraform plan` (no changes) plus `infra/bootstrap/verify.ps1`.
+  - [ ] 1.2 Create environments `n2a`, `prod` (reviewer, `main` only), `automation-n2a`, `automation-prod`; enter variables and secrets by name from `delivery.md`
+    - ⚠️ Pending owner: apply `infra/bootstrap` and enter the secrets (go-live-owner-checklist §3–4).
+  - [x] 1.3 Add `infra/modules/observability` (Grafana stack, OTLP endpoint, dashboard, alert rules, email contact point) to both environment roots
+    - The free stack comes with the Grafana Cloud sign-up (URL in `grafana_url`); the OTLP endpoint/headers are owner settings (tfvars + Key Vault). Module: folder, dashboard with deploy markers, email receiver, six alert rules linked to runbooks (n2a paused).
+  - [ ] 1.4 Verify `--check` passes and a test alert reaches the owner
+    - ⚠️ Pending owner: `verify.ps1` and the contact-point test (go-live-owner-checklist §8).
+- [ ] 2. deploy.yml `strong`
+  - [ ] 2.1 Write the verification: a scratch tag pushed without attestation must fail `gh attestation verify`
+    - Every deploy job runs `gh attestation verify` on both digests before deploying. ⚠️ Pending owner: push an unattested scratch tag (`docker push ghcr.io/nicanororlando/club-api:scratch`) and confirm `gh attestation verify oci://…` fails.
+  - [x] 2.2 Copy the template; implement `security`, `build` (web OCI artifact with `oras`, API image with Trivy, SBOM and provenance for both), `infra-n2a`, `deploy-n2a` (verify, Container App update with secrets, `config.json` with `launchMode: "LIVE"`, `wrangler pages deploy`), `verify-n2a`, `dast-n2a`, Grafana deploy annotation
+  - [ ] 2.3 Verify with `actionlint` and a `workflow_dispatch` dry run from the branch (build and scans only); the first real n2a deploy is checked by the developer after merge (Expected Deliverable 1)
+    - actionlint 1.7.12 + shellcheck 0.11 clean. `deploy.yml` gained `workflow_dispatch` = dry run (gates, builds, image scan; no publish, apply or deploy; promote only accepts push runs). ⚠️ Pending owner: the dry run and the first real deploy need the repository on GitHub with its secrets.
+- [ ] 3. promote.yml `strong`
+  - [x] 3.1 Write the scenarios to check: pre-launch promotion, rollback
+    - go-live-owner-checklist §9 and `docs/runbooks/rollback.md`.
+  - [x] 3.2 Copy the template in lean mode (no n1 jobs); prod infra apply with `backend_enabled` from `PROD_BACKEND_ENABLED`; web with `launchMode: "PRELAUNCH"` until go-live; API deploy guarded; `verify-prod` with `--grep-invert @backend` while the backend is disabled
+  - [ ] 3.3 Verify with `actionlint`; the developer runs the first promotion and a rollback after merge (Expected Deliverable 2)
+    - actionlint clean; infra and deploy run in one approved job (single approval); rollback skips Terraform. ⚠️ Pending owner: first promotion and rollback.
+- [ ] 4. Runbooks and branch protection `light`
+  - [x] 4.1 Record the alert list from `delivery.md`
+  - [ ] 4.2 Write `docs/runbooks/` (one per alert) and enable branch protection with the required checks
+    - Runbooks written (six Grafana rules + `prod-smoke-failed`, `rollback`, index); branch protection is code in `infra/bootstrap/github.tf`. ⚠️ Pending owner: apply the bootstrap to enable it.
+  - [ ] 4.3 Verify a PR shows the required checks
+    - ⚠️ Pending owner: after the bootstrap apply.
+- [ ] 5. Update instructions with measured facts `light`
+  - [ ] 5.1 Record pipeline durations
+    - ⚠️ Pending owner: from the first `deploy` and `promote` runs.
+  - [ ] 5.2 Update `copilot-instructions.md` › Environments and `delivery.md` (durations, runbook links, confirmed rollback)
+    - `delivery.md` updated (Bootstrap, Infrastructure, Pipeline, runbook links, secrets by scope). ⚠️ Pending owner: durations, confirmed rollback; `copilot-instructions.md` already names `deploy.yml`/`promote.yml` (propose adding `infra-ci.yml`/`infra-apply.yml` and the stricter tflint command through `sync-instructions`).
+  - [x] 5.3 Verify the docs match the workflows

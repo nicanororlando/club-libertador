@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ClubLibertador.Api/ClubLibertador.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ClubLibertador.ArchitectureTests/ClubLibertador.ArchitectureTests.csproj" />
+    <Project Path="tests/ClubLibertador.IntegrationTests/ClubLibertador.IntegrationTests.csproj" />
+    <Project Path="tests/ClubLibertador.UnitTests/ClubLibertador.UnitTests.csproj" />
+  </Folder>
+</Solution>

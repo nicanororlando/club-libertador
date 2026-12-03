@@ -1,0 +1,1 @@
+Create `services/club-api`: a .NET 10 minimal-API modular monolith (members, billing, catalog, redemption) with shared envelope/errors/paging, outbox, MongoDB rate limiting and job locks, Auth0 JWT validation, `/api/health`, a committed OpenAPI contract and the `club-api-ci.yml` gate.

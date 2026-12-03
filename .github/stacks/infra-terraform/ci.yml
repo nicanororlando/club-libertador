@@ -1,0 +1,71 @@
+# Gate for the infra component: format, lint, validate, IaC scan; plan per environment on PRs.
+# Copied to .github/workflows/<component>-ci.yml by its skeleton spec. Pin actions to current majors (third-party to a SHA).
+name: <component>
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: <component>-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: <component> changes
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PATHS: '^(<component-path>/|\.github/workflows/<component>-ci\.yml$)'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+             || git diff --name-only "$BASE" HEAD | grep -qE "$PATHS"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  validate:
+    name: <component> gate
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: <component-path>
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v3
+      - uses: terraform-linters/setup-tflint@v4
+      - run: terraform fmt -check -recursive
+      - run: tflint --init && tflint --recursive
+      - run: for e in envs/*/; do terraform -chdir="$e" init -backend=false && terraform -chdir="$e" validate; done
+      - run: docker run --rm -v "$PWD:/src" aquasec/trivy:latest config --severity HIGH,CRITICAL --exit-code 1 /src
+
+  plan:
+    name: <component> plan (${{ matrix.env }})
+    needs: validate
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions: { contents: read, id-token: write }
+    strategy:
+      matrix:
+        env: [n2a, n1, prod]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v3
+      # [OIDC login with the read-only plan identity for ${{ matrix.env }}]
+      - run: terraform -chdir=<component-path>/envs/${{ matrix.env }} init && terraform -chdir=<component-path>/envs/${{ matrix.env }} plan -no-color -lock=false | tee plan.txt
+      - run: |
+          { echo '### Plan ${{ matrix.env }}'; echo '```'; tail -n 60 plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

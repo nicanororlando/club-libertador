@@ -1,0 +1,29 @@
+# Agent OS manifest. Read by project-init, sync-instructions, and upgrade-framework; never loaded into agent context.
+framework: agent-os
+version: 1.0.0            # Framework version this repository was created from or last upgraded to (see CHANGELOG.md)
+source: ""                # Where the generic framework lives (git URL or path); not given at init, set it before running upgrade-framework
+initialized: "2026-11-30" # YYYY-MM-DD, set by project-init
+environments: lean        # standard (local, n2a, n1, prod) | lean (local, n2a, prod); set by project-init (playbooks/delivery.md)
+components:
+  - name: web
+    path: apps/web
+    profile: web-react
+    profile_version: 1.0.0
+    values: { app-name: "Club Libertador", ui-languages: "Spanish", default-locale: "es-AR", api-dev-target: "http://localhost:5080" }
+    options: { mui: false, msw: true }
+  - name: club-api
+    path: services/club-api
+    profile: net-services
+    profile_version: 1.0.0
+    values: { service-name: "club-api", Service: "ClubLibertador", port: "5080", database: "club-libertador", consumers: "web (browser, same origin), Mercado Pago webhooks, counter devices", access-rule: "Browsers call it directly through the same origin (`/api` routed by the Cloudflare edge), so it also owns the browser-facing concerns: an exact Origin allowlist per environment instead of CORS, bearer-token handling for the SPA, the counter-device cookie, and rate limiting." }
+    options: { redis: false, outbound-http: true }
+  - name: automation
+    path: automation
+    profile: automation-playwright
+    profile_version: 1.0.0
+    values: { app: "clublibertador", local-web-port: "5173" }
+  - name: infra
+    path: infra
+    profile: infra-terraform
+    profile_version: 1.0.0
+    values: { app: "clublibertador", cloud: "cloudflare + azure + mongodb-atlas + auth0", region: "brazilsouth (Azure), sa-east-1 (Atlas)", state-backend: "HCP Terraform (one workspace per environment)" }

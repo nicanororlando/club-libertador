@@ -1,0 +1,89 @@
+# Reusable automation runner: called by deploy.yml and promote.yml after each deployment, plus schedules.
+# From .github/stacks/automation-playwright/run.yml, lean mode (no n1). Pin actions to current majors.
+# Secrets live in GitHub Environments automation-n2a and automation-prod (no required reviewers, main only),
+# so scheduled runs aren't blocked by deploy approvals: AUTOMATION_USER, AUTOMATION_PASSWORD (synthetic, least privilege),
+# EDGE_ACCESS_HEADER / EDGE_ACCESS_TOKEN and the optional EDGE_ACCESS_HEADER_2 / EDGE_ACCESS_TOKEN_2
+# (n2a only: pass the Cloudflare Access restriction), AUTOMATION_ADMIN_USER / _PASSWORD / _TOTP_SECRET (admin with OTP),
+# AUTOMATION_AUTH0_MGMT_CLIENT_ID / _SECRET (n2a: throwaway test users); variables AUTOMATION_AUTH0_MGMT_DOMAIN and
+# ORIGIN_DIRECT_URL (the direct origin, for security/origin.spec.ts).
+# Until go-live, prod runs skip @backend tests: they need the backend (PROD_BACKEND_ENABLED == 'true') and the web in LIVE mode
+# (PROD_LAUNCH_MODE == 'LIVE'), because the setup project signs in through the web. Between the two switches promote.yml
+# checks /api/health itself (docs/runbooks/go-live.md).
+name: automation
+
+on:
+  workflow_call:
+    inputs:
+      target-env: { type: string, required: true }
+      grep: { type: string, required: true }
+      expected-version: { type: string, required: false }
+  workflow_dispatch:
+    inputs:
+      target-env: { type: choice, options: [n2a, prod], required: true }
+      grep: { type: string, default: '@smoke' }
+      expected-version: { type: string, required: false }
+  schedule:
+    - cron: '0 * * * *' # prod: hourly read-only smoke
+    - cron: '0 3 * * *' # n2a: nightly regression
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    name: automation (${{ inputs.target-env || 'scheduled' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: automation-${{ inputs.target-env || (github.event.schedule == '0 3 * * *' && 'n2a') || 'prod' }}
+    env:
+      TARGET_ENV: ${{ inputs.target-env || (github.event.schedule == '0 3 * * *' && 'n2a') || 'prod' }}
+    defaults:
+      run:
+        working-directory: automation
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: automation/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # The accounts and tokens exist only in this step, not while packages and browsers install.
+      - name: Run suite (prod is always @readonly)
+        env:
+          GREP: ${{ inputs.grep || (github.event.schedule == '0 3 * * *' && '@smoke|@regression') || '@readonly' }}
+          EXPECTED_VERSION: ${{ inputs.expected-version }}
+          AUTOMATION_USER: ${{ secrets.AUTOMATION_USER }}
+          AUTOMATION_PASSWORD: ${{ secrets.AUTOMATION_PASSWORD }}
+          EDGE_ACCESS_HEADER: ${{ secrets.EDGE_ACCESS_HEADER }}
+          EDGE_ACCESS_TOKEN: ${{ secrets.EDGE_ACCESS_TOKEN }}
+          EDGE_ACCESS_HEADER_2: ${{ secrets.EDGE_ACCESS_HEADER_2 }}
+          EDGE_ACCESS_TOKEN_2: ${{ secrets.EDGE_ACCESS_TOKEN_2 }}
+          AUTOMATION_ADMIN_USER: ${{ secrets.AUTOMATION_ADMIN_USER }}
+          AUTOMATION_ADMIN_PASSWORD: ${{ secrets.AUTOMATION_ADMIN_PASSWORD }}
+          AUTOMATION_ADMIN_TOTP_SECRET: ${{ secrets.AUTOMATION_ADMIN_TOTP_SECRET }}
+          AUTOMATION_AUTH0_MGMT_CLIENT_ID: ${{ secrets.AUTOMATION_AUTH0_MGMT_CLIENT_ID }}
+          AUTOMATION_AUTH0_MGMT_CLIENT_SECRET: ${{ secrets.AUTOMATION_AUTH0_MGMT_CLIENT_SECRET }}
+          AUTOMATION_AUTH0_MGMT_DOMAIN: ${{ vars.AUTOMATION_AUTH0_MGMT_DOMAIN }}
+          ORIGIN_DIRECT_URL: ${{ vars.ORIGIN_DIRECT_URL }}
+          PROD_BACKEND_ENABLED: ${{ vars.PROD_BACKEND_ENABLED == 'true' && vars.PROD_LAUNCH_MODE == 'LIVE' && 'true' || 'false' }}
+        run: |
+          args=()
+          if [ "$TARGET_ENV" = "prod" ]; then
+            GREP='@readonly'
+            if [ "$PROD_BACKEND_ENABLED" != "true" ]; then args+=(--grep-invert '@backend'); fi
+          fi
+          npx playwright test --grep "$GREP" "${args[@]}"
+      # Artifacts of a public repository can be downloaded by anyone and are never masked. The run's log (masked) is
+      # the evidence; the suite writes no trace and no HTML report outside the local stack (they hold typed passwords,
+      # request headers and token responses: automation/config/environments.ts › evidenceFor). Only n2a (synthetic
+      # data) keeps the screenshots of failed tests; never upload .auth/, traces or playwright-report/.
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() && env.TARGET_ENV == 'n2a' }}
+        with:
+          name: automation-n2a-failure-screenshots-${{ github.run_id }}
+          path: automation/test-results/**/*.png
+          if-no-files-found: ignore
+          retention-days: 3

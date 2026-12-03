@@ -1,0 +1,31 @@
+# Manual n2a apply from any branch (environment n2a has no branch restriction), for infrastructure a spec needs
+# before merge (for example the Auth0 tenant). deploy.yml applies n2a again on every merge to main.
+name: infra-apply
+
+on:
+  workflow_dispatch:
+    inputs:
+      initial-image:
+        description: 'Image for a Container App created by this run (image@sha256:...); empty = placeholder'
+        required: false
+        default: ''
+      allow-data-store-replacement:
+        description: 'Allow deleting or replacing a data store (only with an ADR and a backup)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  apply-n2a:
+    name: infra apply (n2a)
+    permissions: { contents: read, id-token: write }
+    uses: ./.github/workflows/terraform.yml
+    with:
+      env: n2a
+      command: apply
+      github-environment: n2a
+      initial-image: ${{ inputs.initial-image }}
+      allow-data-store-replacement: ${{ inputs.allow-data-store-replacement }}
+    secrets: inherit

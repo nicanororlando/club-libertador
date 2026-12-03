@@ -1,0 +1,61 @@
+# Gate for the automation component (lint, types, format, suite compiles, read-only guard tests).
+# From .github/stacks/automation-playwright/ci.yml. Pin actions to current majors.
+name: automation-ci
+
+on:
+  push:
+    branches-ignore: [main] # main is reached through PRs; deploy.yml re-runs every gate before deploying
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: automation changes
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PATHS: '^(automation/|\.github/workflows/automation-ci\.yml$)'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+             || git diff --name-only "$BASE" HEAD | grep -qE "$PATHS"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  validate:
+    name: automation gate
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: automation
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: automation/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run format:check
+      - run: npx playwright test --list
+      # The read-only guard tests are self-contained (no app needed); the guards project exists only
+      # for TARGET_ENV=local (the default), set here explicitly.
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=guards
+        env:
+          TARGET_ENV: local

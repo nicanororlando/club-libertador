@@ -1,0 +1,8 @@
+dist
+dev-dist
+coverage
+playwright-report
+test-results
+mock-public/mockServiceWorker.js
+package-lock.json
+src/services/api-schema.generated.ts

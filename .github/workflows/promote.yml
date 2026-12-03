@@ -1,0 +1,204 @@
+# Promotion to prod (lean mode, no n1): deploys a version that passed n2a, after @nicanororlando approves.
+# Also the rollback path: rollback=true redeploys a previously promoted version without touching infrastructure.
+# From .github/templates/workflows/promote.yml. Lean start: until go-live, the repository variable
+# PROD_BACKEND_ENABLED is not 'true', so prod applies only its edge (and budget), deploys the web bundle in
+# PRELAUNCH mode and skips club-api; automation runs @readonly without @backend. Go-live has two switches
+# (docs/runbooks/go-live.md): PROD_BACKEND_ENABLED=true creates and deploys the backend while the web stays PRELAUNCH
+# (prod secrets are entered, /api is verified); then PROD_LAUNCH_MODE=LIVE opens sign-in and plans on the web.
+name: promote
+# The run title records the promoted version: the rollback check reads it (a dispatched run's head SHA is only the tip
+# of main at that moment, not the version).
+run-name: ${{ inputs.rollback && 'rollback' || 'promote' }} ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: 'Full 40-character commit SHA to deploy', required: true }
+      target: { type: choice, options: [prod], default: prod, description: 'Lean mode: prod only' }
+      rollback: { type: boolean, default: false, description: 'Redeploy a previously promoted version (no infrastructure changes)' }
+      allow-data-store-replacement: { type: boolean, default: false, description: 'Only with an ADR and a backup' }
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+  packages: read
+  attestations: read
+
+# One promotion at a time, held across deploy AND verification. Cancel a run waiting for approval before an urgent rollback.
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+env:
+  API_IMAGE: ghcr.io/nicanororlando/club-api
+  WEB_ARTIFACT: ghcr.io/nicanororlando/club-libertador-web
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      api-digest: ${{ steps.resolve.outputs.api-digest }}
+      web-digest: ${{ steps.resolve.outputs.web-digest }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ inputs.version }}
+      ROLLBACK: ${{ inputs.rollback }}
+    steps:
+      - name: Full commit SHA
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::version must be a full 40-character commit SHA"; exit 1; }
+      # Runs on main only, so a branch copy of a workflow never makes a version eligible.
+      # - Promotion: a successful push run of deploy.yml for this commit (it reached n2a; workflow_dispatch runs are
+      #   build-only dry runs). For a push run the head SHA is the pushed commit.
+      # - Rollback: a successful earlier promotion of this version, found by its run title ("promote <sha>", set by
+      #   run-name from inputs.version). A run only succeeds after the approved prod deploy and its verification.
+      - name: Eligible version (on main; passed n2a, or for rollback promoted before)
+        run: |
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$SHA...main" --jq .status)
+          case "$status" in
+            ahead | identical) ;;
+            *) echo "::error::$SHA is not a commit of main"; exit 1 ;;
+          esac
+          if [ "$ROLLBACK" = "true" ]; then
+            n=$(gh run list -R "$GITHUB_REPOSITORY" --workflow promote.yml --branch main --event workflow_dispatch --status success \
+              --limit 500 --json displayTitle --jq "[.[] | select(.displayTitle == \"promote $SHA\")] | length")
+            [ "$n" -gt 0 ] || { echo "::error::$SHA has no successful 'promote $SHA' run on main: it was never promoted to prod"; exit 1; }
+          else
+            n=$(gh run list -R "$GITHUB_REPOSITORY" --workflow deploy.yml --branch main --commit "$SHA" --event push --status success \
+              --json databaseId --jq length)
+            [ "$n" -gt 0 ] || { echo "::error::$SHA has no successful deploy.yml run on main (it never passed n2a)"; exit 1; }
+          fi
+      - uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
+      - name: Resolve the published artifacts of this version
+        id: resolve
+        run: |
+          echo "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          echo "api-digest=$(oras resolve "$API_IMAGE:$SHA")" >> "$GITHUB_OUTPUT"
+          echo "web-digest=$(oras resolve "$WEB_ARTIFACT:$SHA")" >> "$GITHUB_OUTPUT"
+
+  deploy-prod:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: { name: prod, url: 'https://clublibertador.com' }
+    defaults:
+      run:
+        working-directory: infra/envs/prod
+    env:
+      SHA: ${{ inputs.version }}
+      ROLLBACK: ${{ inputs.rollback }}
+      BACKEND_ENABLED: ${{ vars.PROD_BACKEND_ENABLED == 'true' && 'true' || 'false' }}
+      # LIVE needs the backend; anything else (unset, PRELAUNCH, a typo) keeps the prelaunch page.
+      LAUNCH_MODE: ${{ vars.PROD_BACKEND_ENABLED == 'true' && vars.PROD_LAUNCH_MODE == 'LIVE' && 'LIVE' || 'PRELAUNCH' }}
+      API_REF: ghcr.io/nicanororlando/club-api@${{ needs.check.outputs.api-digest }}
+      WEB_REF: ghcr.io/nicanororlando/club-libertador-web@${{ needs.check.outputs.web-digest }}
+      ALLOW_DATA_STORE_REPLACEMENT: ${{ inputs.allow-data-store-replacement }}
+    # Secrets are passed to the step that needs them: the Terraform credentials only to the Terraform step, and the web
+    # deploy (wrangler, from npm) only sees the Cloudflare token.
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ inputs.version }}', persist-credentials: false }
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
+      # Only artifacts attested by deploy.yml on main: a branch copy of the workflow can't sign a deployable artifact.
+      - name: Verify provenance (both artifacts)
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          echo "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for ref in "$API_REF" "$WEB_REF"; do
+            gh attestation verify "oci://$ref" -R "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/deploy.yml" --source-ref refs/heads/main
+          done
+      # One step, so the Terraform credentials (same names as terraform.yml) exist nowhere else in this job. A rollback
+      # only reads the outputs: infrastructure rolls forward with a PR.
+      - name: Terraform (plan, data-store guard, apply; backend_enabled=${{ env.BACKEND_ENABLED }})
+        id: outputs
+        env:
+          TF_IN_AUTOMATION: 'true'
+          TF_INPUT: 'false'
+          TF_TOKEN_app_terraform_io: ${{ secrets.TF_API_TOKEN }}
+          ARM_USE_OIDC: 'true'
+          ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          MONGODB_ATLAS_PUBLIC_API_KEY: ${{ secrets.MONGODB_ATLAS_PUBLIC_KEY }}
+          MONGODB_ATLAS_PRIVATE_API_KEY: ${{ secrets.MONGODB_ATLAS_PRIVATE_KEY }}
+          AUTH0_CLIENT_ID: ${{ secrets.AUTH0_TF_CLIENT_ID }}
+          AUTH0_CLIENT_SECRET: ${{ secrets.AUTH0_TF_CLIENT_SECRET }}
+          GRAFANA_AUTH: ${{ secrets.GRAFANA_CLOUD_TOKEN }}
+          TF_VAR_cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          TF_VAR_atlas_org_id: ${{ vars.ATLAS_ORG_ID }}
+          TF_VAR_google_client_secret: ${{ secrets.AUTH0_GOOGLE_CLIENT_SECRET }}
+          TF_VAR_auth0_email_provider_api_key: ${{ secrets.AUTH0_EMAIL_PROVIDER_API_KEY }}
+        run: |
+          terraform init -no-color
+          if [ "$ROLLBACK" != "true" ]; then
+            terraform plan -no-color -out=tfplan -var "backend_enabled=$BACKEND_ENABLED" -var "initial_image=$API_REF" | tee plan.txt
+            { echo "### terraform plan (prod, backend_enabled=$BACKEND_ENABLED)"; echo '```'
+              grep -E '^(Plan:|No changes\.)|will be (created|destroyed|updated)|must be replaced' plan.txt | tail -n 80 || true
+              echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            bash ../../scripts/plan-guard.sh tfplan "$ALLOW_DATA_STORE_REPLACEMENT"
+            terraform apply -no-color -auto-approve tfplan
+          fi
+          {
+            echo "web-config=$(terraform output -json web_config | jq -c .)"
+            echo "container-app-name=$(terraform output -raw container_app_name)"
+            echo "resource-group-name=$(terraform output -raw resource_group_name)"
+            echo "pages-project-name=$(terraform output -raw pages_project_name)"
+          } >> "$GITHUB_OUTPUT"
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        if: env.BACKEND_ENABLED == 'true'
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy club-api
+        if: env.BACKEND_ENABLED == 'true'
+        working-directory: .
+        env:
+          CONTAINER_APP: ${{ steps.outputs.outputs.container-app-name }}
+          RESOURCE_GROUP: ${{ steps.outputs.outputs.resource-group-name }}
+        run: bash infra/scripts/deploy-api.sh "$API_REF" "$CONTAINER_APP" "$RESOURCE_GROUP"
+      - name: Deploy web (${{ env.LAUNCH_MODE }})
+        working-directory: .
+        env:
+          WEB_CONFIG: ${{ steps.outputs.outputs.web-config }}
+          PAGES_PROJECT: ${{ steps.outputs.outputs.pages-project-name }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: bash infra/scripts/deploy-web.sh "$WEB_REF" "$PAGES_PROJECT" "$WEB_CONFIG" "$LAUNCH_MODE" "$SHA"
+      # Go-live stage 1 (backend on, web still PRELAUNCH): automation skips @backend because sign-in isn't open yet,
+      # so the promoted API version is checked here through the public edge.
+      - name: Verify /api/health (backend before LIVE)
+        if: env.BACKEND_ENABLED == 'true' && env.LAUNCH_MODE != 'LIVE'
+        run: |
+          for _ in $(seq 1 12); do
+            version=$(curl -fsS --max-time 10 https://clublibertador.com/api/health | jq -r '.version // empty' || true)
+            [ "$version" = "$SHA" ] && { echo "club-api $version is UP behind the edge"; exit 0; }
+            sleep 10
+          done
+          echo "::error::https://clublibertador.com/api/health doesn't report $SHA"; exit 1
+      - name: Deploy marker
+        if: always()
+        working-directory: .
+        env:
+          GRAFANA_URL: ${{ vars.GRAFANA_URL }}
+          GRAFANA_ANNOTATION_TOKEN: ${{ secrets.GRAFANA_ANNOTATION_TOKEN }}
+          NOTE: ${{ inputs.rollback && 'rollback' || 'promote' }} ${{ job.status }}
+        run: bash infra/scripts/annotate-deploy.sh prod "$SHA" "$NOTE"
+
+  verify-prod:
+    needs: deploy-prod
+    uses: ./.github/workflows/automation.yml
+    with:
+      target-env: prod
+      grep: '@readonly' # prod is always read-only; automation.yml adds --grep-invert @backend before go-live
+      expected-version: ${{ vars.PROD_BACKEND_ENABLED == 'true' && vars.PROD_LAUNCH_MODE == 'LIVE' && inputs.version || '' }}
+    secrets: inherit

@@ -1,0 +1,62 @@
+# Reusable automation runner: called by deploy.yml and promote.yml after each deployment, plus schedules.
+# Copied to .github/workflows/automation.yml by the automation skeleton spec. Pin actions to current majors.
+# Secrets live in GitHub Environments automation-n2a, automation-n1, automation-prod (no required reviewers, main only),
+# so scheduled runs aren't blocked by deploy approvals: AUTOMATION_USER, AUTOMATION_PASSWORD (synthetic, least privilege),
+# EDGE_ACCESS_HEADER / EDGE_ACCESS_TOKEN (n2a, n1 only: passes the non-prod access restriction).
+name: automation
+
+on:
+  workflow_call:
+    inputs:
+      target-env: { type: string, required: true }
+      grep: { type: string, required: true }
+      expected-version: { type: string, required: false }
+  workflow_dispatch:
+    inputs:
+      target-env: { type: choice, options: [n2a, n1, prod], required: true }
+      grep: { type: string, default: '@smoke' }
+      expected-version: { type: string, required: false }
+  schedule:
+    - cron: '0 * * * *' # prod: hourly read-only smoke
+    - cron: '0 3 * * *' # n1: nightly regression
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    name: automation (${{ inputs.target-env || 'scheduled' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: automation-${{ inputs.target-env || (github.event.schedule == '0 3 * * *' && 'n1') || 'prod' }}
+    env:
+      TARGET_ENV: ${{ inputs.target-env || (github.event.schedule == '0 3 * * *' && 'n1') || 'prod' }}
+      EXPECTED_VERSION: ${{ inputs.expected-version }}
+      AUTOMATION_USER: ${{ secrets.AUTOMATION_USER }}
+      AUTOMATION_PASSWORD: ${{ secrets.AUTOMATION_PASSWORD }}
+      EDGE_ACCESS_HEADER: ${{ secrets.EDGE_ACCESS_HEADER }}
+      EDGE_ACCESS_TOKEN: ${{ secrets.EDGE_ACCESS_TOKEN }}
+    defaults:
+      run:
+        working-directory: <component-path>
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: <component-path>/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run suite (prod is always @readonly)
+        env:
+          GREP: ${{ inputs.grep || (github.event.schedule == '0 3 * * *' && '@smoke|@regression') || '@readonly' }}
+        run: |
+          if [ "$TARGET_ENV" = "prod" ]; then GREP='@readonly'; fi
+          npx playwright test --grep "$GREP"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: automation-${{ env.TARGET_ENV }}-${{ github.run_id }}
+          path: <component-path>/playwright-report/
+          retention-days: 14

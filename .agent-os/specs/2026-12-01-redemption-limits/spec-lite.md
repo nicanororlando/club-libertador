@@ -1,0 +1,1 @@
+Optional per-promotion redemption limit (`NONE`, `ONCE_PER_DAY`, `ONCE_PER_PROMOTION`) set by the owner or admin, enforced race-safely at redemption with a unique index, shown on the promotion page and the counter's red screen.

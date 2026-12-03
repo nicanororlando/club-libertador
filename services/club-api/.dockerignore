@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+tests/
+TestResults/
+openapi/
+.env
+*.md
+# Local settings only (DEC-010 substitutes, demo password): never part of the image's build context.
+**/appsettings.Development.json

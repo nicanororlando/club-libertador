@@ -1,0 +1,1 @@
+One active promotion per business (unique partial index): create, edit, delete, automatic end on expiry, signed direct image upload to Cloudinary with server-side confirmation, denormalized business data for the feed, and the `/comercio/promocion` page with crop.

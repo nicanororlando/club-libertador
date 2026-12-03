@@ -1,0 +1,257 @@
+/* Signature surfaces and layout helpers (design-system.md). */
+@utility bg-glow-panel {
+  background-image:
+    radial-gradient(
+      70% 55% at 50% -12%,
+      color-mix(in srgb, var(--color-glow) 28%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(180deg, var(--color-deep), var(--color-deep-end));
+}
+
+@utility bg-dot-grid {
+  background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.3px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(60% 50% at 50% 66%, #000 25%, transparent 80%);
+}
+
+@utility bg-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.12'/%3E%3C/svg%3E");
+}
+
+/* Room for the fixed mobile navigation, including the device's safe area. */
+@utility pb-safe-nav {
+  padding-bottom: calc(var(--spacing-mobile-nav) + env(safe-area-inset-bottom));
+}
+
+@utility pb-safe-area {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility bottom-safe-nav {
+  bottom: calc(var(--spacing-mobile-nav) + env(safe-area-inset-bottom) + var(--spacing) * 3);
+}
+
+/* Sticky header: shows its separator only once it is stuck (progressive enhancement;
+   browsers without scroll-state queries keep a sticky header without the separator). */
+@utility scroll-state-header {
+  container-type: scroll-state;
+  container-name: site-header;
+}
+
+@layer components {
+  @container site-header scroll-state(stuck: top) {
+    .site-header-bar {
+      border-block-end-color: var(--color-border);
+    }
+  }
+}
+
+/* A popover anchored below the end of its invoker (the implicit anchor of popovertarget).
+   Without anchor positioning it sits below the header at the inline end. */
+@utility popover-below-end {
+  margin: 0;
+  inset: auto calc(var(--spacing) * 6) auto auto;
+  top: calc(var(--header-height) - var(--spacing) * 2);
+
+  @supports (position-area: block-end) {
+    inset: auto;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block;
+    margin-block-start: calc(var(--spacing) * 2);
+  }
+}
+
+/* Native modal dialogs: keep scrolling inside the dialog (design tokens for the backdrop). */
+@utility modal-dialog {
+  overscroll-behavior: contain;
+
+  &::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background-color: color-mix(in srgb, var(--color-deep-end) 60%, transparent);
+  }
+}
+
+/* The live credential's ring: a gradient turning around the QR every 4 s, so a screenshot or a
+   recording can be told from the live screen. Motion is opt-in; with reduced motion the ring stays
+   still and the page shows a ticking bar instead (CredentialView). */
+@keyframes credential-ring-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@utility credential-ring {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -50%;
+    z-index: -1;
+    background-image: conic-gradient(
+      var(--color-primary),
+      var(--color-lime),
+      var(--color-glow),
+      var(--color-primary)
+    );
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: credential-ring-turn 4s linear infinite;
+    }
+  }
+}
+
+/* The member welcome's walkthrough (welcome/WelcomeTour). Motion is opt-in: entries play when a
+   step becomes current ([data-active='true'] slide), only with prefers-reduced-motion:
+   no-preference, and end in the static state. The looping parts (the step's progress bar and the
+   example credential's ring) stop while the tour is paused (data-motion='paused', WCAG 2.2.2). */
+@keyframes welcome-rise {
+  from {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+}
+
+@keyframes welcome-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@keyframes welcome-progress {
+  from {
+    scale: 0 1;
+  }
+}
+
+@utility welcome-rise {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-active='true'] & {
+      animation: welcome-rise var(--duration-slow) var(--ease-soft) var(--welcome-delay, 0s) both;
+    }
+  }
+}
+
+@utility welcome-pop {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-active='true'] & {
+      animation: welcome-pop var(--duration-slow) var(--ease-soft) var(--duration-base) both;
+    }
+  }
+}
+
+@utility welcome-stagger {
+  & > :nth-child(2) {
+    --welcome-delay: var(--duration-fast);
+  }
+
+  & > :nth-child(3) {
+    --welcome-delay: calc(var(--duration-fast) * 2);
+  }
+}
+
+/* Fills over the auto-advance interval (WelcomeTour's ADVANCE_INTERVAL_MS, 6 s); without motion
+   it stays full. */
+@utility welcome-progress {
+  transform-origin: 0 50%;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: welcome-progress 6s linear both;
+  }
+}
+
+@utility scrollbar-hidden {
+  scrollbar-width: none;
+}
+
+/* In the utilities layer, like the animations it pauses: a rule in an earlier layer would lose to
+   them whatever its specificity. */
+@layer utilities {
+  [data-motion='paused'] .welcome-progress,
+  [data-motion='paused'] .credential-ring::before {
+    animation-play-state: paused;
+  }
+}
+
+/* An example credential's ring outside the live credential and the walkthrough: it stays still
+   (data-ring='still') or turns once, for 4 s, each time the example renews (data-ring='once'),
+   so nothing moves for more than five seconds without a pause control (WCAG 2.2.2). */
+@layer utilities {
+  [data-ring='still'] .credential-ring::before {
+    animation: none;
+  }
+
+  [data-ring='once'] .credential-ring::before {
+    animation-iteration-count: 1;
+  }
+}
+
+/* One-shot entries (the landing): they play when the element mounts, only with
+   prefers-reduced-motion: no-preference, and end in the static state. */
+@utility enter-rise {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: welcome-rise var(--duration-slow) var(--ease-soft) both;
+  }
+}
+
+@utility enter-pop {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: welcome-pop var(--duration-slow) var(--ease-soft) both;
+  }
+}
+
+/* The same rise without the fade, for content that is there when the page loads: its text is
+   never half-transparent, whatever reads the page in its first half second. */
+@utility enter-slide {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: reveal-up var(--duration-slow) var(--ease-soft) both;
+  }
+}
+
+/* A block rises into place as it scrolls into view (decorative, so no fallback: without
+   scroll-driven animations or with reduced motion it is simply in place). Only the position
+   moves: a fade would leave text half-transparent while it enters. */
+@keyframes reveal-up {
+  from {
+    translate: 0 2.5rem;
+  }
+}
+
+@utility reveal-up {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports ((animation-timeline: view()) and (animation-range: entry)) {
+      animation: reveal-up auto linear backwards;
+      animation-timeline: view();
+      animation-range: entry;
+    }
+  }
+}
+
+/* A <details> whose answer slides open and closed where the browser can animate to its
+   intrinsic size; elsewhere it opens at once (FaqList). */
+@utility details-slide {
+  &::details-content {
+    interpolate-size: allow-keywords;
+    overflow: clip;
+    contain: layout;
+  }
+
+  &:not([open])::details-content {
+    block-size: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &::details-content {
+      transition:
+        block-size var(--duration-base) var(--ease-soft),
+        content-visibility var(--duration-base),
+        display var(--duration-base);
+      transition-behavior: allow-discrete;
+    }
+  }
+}

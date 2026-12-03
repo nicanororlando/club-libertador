@@ -1,0 +1,1 @@
+Member home with the promotion feed (visible promotions, paging, category filter, accent-insensitive server-side search) and a shareable promotion detail page that counts views, with a k6 script and web vitals budget.

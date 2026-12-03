@@ -1,0 +1,7 @@
+# gitleaks configuration: the default rules, plus an allowlist for files that hold only placeholder names.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Example environment files list variable names with placeholder values only"
+paths = ['''(^|/)\.env\.example$''']

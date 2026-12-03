@@ -1,0 +1,124 @@
+# Reusable Terraform run for one environment root (infra/envs/<env>): plan, or plan + guarded apply.
+# Called by infra-ci.yml (n2a plans on PRs, prod plans from main), infra-apply.yml (manual n2a apply) and deploy.yml
+# (n2a apply on main). promote.yml applies prod inside its approved deploy job, so prod needs a single approval.
+#
+# Every run happens inside the GitHub environment of its root (n2a or prod), which holds that environment's
+# credentials (names in .agent-os/product/delivery.md): HCP Terraform TF_API_TOKEN; Azure through OIDC
+# (AZURE_CLIENT_ID); CLOUDFLARE_API_TOKEN; MONGODB_ATLAS_PUBLIC_KEY / _PRIVATE_KEY; AUTH0_TF_CLIENT_ID / _SECRET;
+# GRAFANA_CLOUD_TOKEN. None of them is a repository secret, so no job outside n2a or prod can read a state or change
+# a platform, and prod (reviewer, main only) is never reachable from a pull request.
+name: terraform
+
+on:
+  workflow_call:
+    inputs:
+      env: { type: string, required: true, description: 'n2a or prod' }
+      command: { type: string, required: true, description: 'plan or apply' }
+      github-environment: { type: string, required: true, description: 'GitHub environment that holds the credentials: the same name as env' }
+      backend-enabled: { type: string, default: 'true', description: 'backend_enabled for the root (prod: PROD_BACKEND_ENABLED)' }
+      initial-image: { type: string, default: '', description: 'Image for a Container App created by this run' }
+      allow-data-store-replacement: { type: boolean, default: false, description: 'Only with an ADR and a backup' }
+    outputs:
+      web-config: { value: '${{ jobs.terraform.outputs.web-config }}' }
+      container-app-name: { value: '${{ jobs.terraform.outputs.container-app-name }}' }
+      resource-group-name: { value: '${{ jobs.terraform.outputs.resource-group-name }}' }
+      pages-project-name: { value: '${{ jobs.terraform.outputs.pages-project-name }}' }
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  terraform:
+    name: terraform ${{ inputs.command }} (${{ inputs.env }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: ${{ inputs.github-environment }}
+    concurrency:
+      # Applies of one environment run one at a time; plans don't lock the state.
+      group: ${{ inputs.command == 'apply' && format('terraform-apply-{0}', inputs.env) || format('terraform-plan-{0}-{1}', inputs.env, github.run_id) }}
+      cancel-in-progress: false
+    outputs:
+      web-config: ${{ steps.outputs.outputs.web-config }}
+      container-app-name: ${{ steps.outputs.outputs.container-app-name }}
+      resource-group-name: ${{ steps.outputs.outputs.resource-group-name }}
+      pages-project-name: ${{ steps.outputs.outputs.pages-project-name }}
+    defaults:
+      run:
+        working-directory: infra/envs/${{ inputs.env }}
+    env:
+      TF_IN_AUTOMATION: 'true'
+      TF_INPUT: 'false'
+      TF_TOKEN_app_terraform_io: ${{ secrets.TF_API_TOKEN }}
+      ARM_USE_OIDC: 'true'
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      MONGODB_ATLAS_PUBLIC_API_KEY: ${{ secrets.MONGODB_ATLAS_PUBLIC_KEY }}
+      MONGODB_ATLAS_PRIVATE_API_KEY: ${{ secrets.MONGODB_ATLAS_PRIVATE_KEY }}
+      AUTH0_CLIENT_ID: ${{ secrets.AUTH0_TF_CLIENT_ID }}
+      AUTH0_CLIENT_SECRET: ${{ secrets.AUTH0_TF_CLIENT_SECRET }}
+      GRAFANA_AUTH: ${{ secrets.GRAFANA_CLOUD_TOKEN }}
+      TF_VAR_cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      TF_VAR_atlas_org_id: ${{ vars.ATLAS_ORG_ID }}
+      TF_VAR_google_client_secret: ${{ secrets.AUTH0_GOOGLE_CLIENT_SECRET }}
+      TF_VAR_auth0_email_provider_api_key: ${{ secrets.AUTH0_EMAIL_PROVIDER_API_KEY }}
+      ENV_NAME: ${{ inputs.env }}
+      COMMAND: ${{ inputs.command }}
+      BACKEND_ENABLED: ${{ inputs.backend-enabled }}
+      INITIAL_IMAGE: ${{ inputs.initial-image }}
+      TARGET_ENVIRONMENT: ${{ inputs.github-environment }}
+      ALLOW_DATA_STORE_REPLACEMENT: ${{ inputs.allow-data-store-replacement }}
+    steps:
+      - name: Check inputs
+        working-directory: .
+        run: |
+          case "$ENV_NAME" in n2a|prod) ;; *) echo "::error::env must be n2a or prod"; exit 1 ;; esac
+          case "$COMMAND" in plan|apply) ;; *) echo "::error::command must be plan or apply"; exit 1 ;; esac
+          case "$BACKEND_ENABLED" in true|false) ;; *) echo "::error::backend-enabled must be true or false"; exit 1 ;; esac
+          if [ "$TARGET_ENVIRONMENT" != "$ENV_NAME" ]; then
+            echo "::error::the $ENV_NAME root runs in the GitHub environment $ENV_NAME (its own credentials), not '$TARGET_ENVIRONMENT'"; exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+
+      - name: terraform init
+        run: terraform init -no-color
+
+      - name: terraform plan
+        run: |
+          args=(-no-color -out=tfplan -var "backend_enabled=$BACKEND_ENABLED")
+          [ -n "$INITIAL_IMAGE" ] && args+=(-var "initial_image=$INITIAL_IMAGE")
+          [ "$COMMAND" = "plan" ] && args+=(-lock=false)
+          terraform plan "${args[@]}" | tee plan.txt
+          {
+            echo "### terraform plan ($ENV_NAME, backend_enabled=$BACKEND_ENABLED)"
+            echo '```'
+            grep -E '^(Plan:|No changes\.)|will be (created|destroyed|updated)|must be replaced' plan.txt | tail -n 80 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Data store guard
+        run: bash ../../scripts/plan-guard.sh tfplan "$ALLOW_DATA_STORE_REPLACEMENT"
+
+      - name: terraform apply
+        if: inputs.command == 'apply'
+        run: terraform apply -no-color -auto-approve tfplan
+
+      - name: Outputs for the deploy
+        id: outputs
+        if: inputs.command == 'apply'
+        run: |
+          {
+            echo "web-config=$(terraform output -json web_config | jq -c .)"
+            echo "container-app-name=$(terraform output -raw container_app_name)"
+            echo "resource-group-name=$(terraform output -raw resource_group_name)"
+            echo "pages-project-name=$(terraform output -raw pages_project_name)"
+          } >> "$GITHUB_OUTPUT"

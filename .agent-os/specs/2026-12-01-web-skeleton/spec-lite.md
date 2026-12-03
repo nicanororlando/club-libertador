@@ -1,0 +1,1 @@
+Create `apps/web`: a React + Vite + TypeScript PWA shell with the clonify-based design system, React Router, TanStack Query, runtime `/config.json`, Vitest/MSW/Playwright tests and the `web-ci.yml` gate, following the `web-react` profile skeleton without Material UI.

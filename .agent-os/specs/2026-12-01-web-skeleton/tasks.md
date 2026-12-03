@@ -1,0 +1,38 @@
+# Tasks: Web Skeleton
+
+- [x] 1. Scaffold the app and tooling `standard`
+  - [x] 1.1 Record the baseline (no `apps/web`) and write a smoke unit test for `App` rendering
+  - [x] 1.2 Scaffold with `npm create vite@latest apps/web -- --template react-ts`, upgrade to the latest stable React, Vite, TypeScript; `.npmrc`, `.nvmrc`, `.gitattributes`, Prettier, oxlint, strict `tsconfig` with the `@/` alias
+  - [x] 1.3 Add the npm scripts of the profile (Skeleton step 8)
+  - [x] 1.4 Verify `npm run lint`, `typecheck`, `format:check`, `test`, `build` pass
+- [x] 2. Design system `standard`
+  - [x] 2.1 Write `tokens.test.ts` (parity tokens.ts ↔ theme.css) and primitive render tests with `vitest-axe`
+  - [x] 2.2 Add Tailwind via `@tailwindcss/vite`; implement `tokens.ts`, `theme.css`, `utilities.css`, `index.css` layers per `design-system.md` (no MUI)
+  - [x] 2.3 Implement the primitives (`Button`, `Card`, `Badge`, `Container`, `Section`, `Heading`, `TextField`, `GlowPanel`) and self-hosted Geist fonts
+  - [x] 2.4 Verify all tests pass
+- [x] 3. App shell, routing, data and config `standard`
+  - [x] 3.1 Write tests: `http.ts` (success, error envelope, 5xx, network, non-JSON), `config.ts`, `format.ts`, router (404, lazy route error boundary), `AppLayout` a11y
+  - [x] 3.2 Add `react-router` data router with the route `access` field, `AppProviders` with TanStack Query
+  - [x] 3.3 Implement `src/services/http.ts`, `src/services/config.ts`, `public/config.json`, `src/lib/format.ts`
+  - [x] 3.4 Build `AppLayout` (header, mobile bottom navigation, footer, `SkipLink`), placeholder home and `NotFound` with copy in `src/data/es-AR/`
+  - [x] 3.5 Configure the Vite dev proxy `/api` → `http://localhost:5080`
+  - [x] 3.6 Verify all tests pass
+- [x] 4. PWA and security headers `standard`
+  - [x] 4.1 Write tests for the update toast and a check that the generated service worker doesn't cache `/api` or `/config.json`
+  - [x] 4.2 Add `vite-plugin-pwa` (manifest, maskable icons, `registerType: 'prompt'`, `navigateFallbackDenylist` for `/api/` and `/r/`)
+  - [x] 4.3 Add `public/_headers` with the header baseline and CSP of the technical spec
+  - [x] 4.4 Verify the build and Lighthouse "installable" on `npm run preview`
+    - Lighthouse no longer has a PWA category; checked with the same Chrome installability check (`Page.getInstallabilityErrors`, empty) in `e2e/shell.spec.ts` against `npm run preview`
+- [x] 5. Tests infrastructure and e2e `standard`
+  - [x] 5.1 Write `e2e/shell.spec.ts` (home, skip link, 404, axe on desktop and mobile)
+  - [x] 5.2 Set up Vitest (jsdom, setup file, coverage 80%), MSW (`handlers.ts`, `server.ts`, `browser.ts`, `npx msw init public/`), Playwright (desktop + mobile Chromium, `e2e/fixtures.ts` with `makeAxeBuilder()`), web-vitals and the error reporter (console only until spec 07)
+  - [x] 5.3 Verify `npm run test:coverage` and `npm run test:e2e` pass
+- [ ] 6. CI `light`
+  - [x] 6.1 Record the baseline: no workflow for `apps/web`
+  - [x] 6.2 Copy `.github/stacks/web-react/ci.yml` to `.github/workflows/web-ci.yml`, fill placeholders, `PATHS` = `apps/web/**`
+  - [ ] 6.3 Verify the workflow runs green on push
+    - ⚠️ pending first push: verified locally only (valid YAML, every `npm run` step exists in `package.json`, `npm ci` installs from the lockfile, the same gate passes locally)
+- [x] 7. Update instructions with measured facts `light`
+  - [x] 7.1 Record the baseline gate output
+  - [x] 7.2 Update `web.overview.instructions.md` (Commands with measured durations and test counts, Tech Stack rows for react-router, TanStack Query, vite-plugin-pwa, `src/app/` in the layout)
+  - [x] 7.3 Verify the full validation gate passes

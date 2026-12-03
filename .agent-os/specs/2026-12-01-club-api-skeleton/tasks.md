@@ -1,0 +1,34 @@
+# Tasks: Club API Skeleton
+
+- [x] 1. Solution scaffold and module boundaries `standard`
+  - [x] 1.1 Write the NetArchTest boundary tests (one per module, allowed edges from `architecture.md`) and a `Program` startup test
+  - [x] 1.2 Create the solution, `src/ClubLibertador.Api`, `tests/ClubLibertador.{Unit,Integration,Architecture}Tests`, `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig`, `dotnet new gitignore`
+  - [x] 1.3 Add the five empty modules with `Public/`, `{Module}Module.cs` registration and mapping; `docker-compose.yml` with a single-node replica-set `mongo:8`
+    - Note: `docker-compose.yml` not run here (no Docker on this machine); tests and `dotnet run` used a local MongoDB 6.0 replica set
+  - [x] 1.4 Verify `dotnet build -warnaserror` and the boundary tests pass
+- [x] 2. Shared building blocks `strong`
+  - [x] 2.1 Write unit and integration tests for envelope, error mapping (400/404/409/422/503/500), paging binder, correlation id, unit of work retry, outbox dispatch and retry, rate limiter (shared across two app instances), job lock, index and migration runner
+  - [x] 2.2 Implement `Common/` (envelope, errors, paging, `BusinessTime`, `IPersonalDataSource`) and the global `IExceptionHandler`
+  - [x] 2.3 Implement `Infrastructure/Mongo` (client singleton, Guid serializer, unit of work, index definitions, migrations), `Outbox`, `RateLimiting`, `Jobs`
+  - [x] 2.4 Verify all tests pass
+- [x] 3. Security, health and contract `strong`
+  - [x] 3.1 Write integration tests: forged tokens (`alg: none`, wrong issuer/audience, expired) → 401; origin secret (missing → 403, current and previous accepted, probes exempt); headers; 413; `AnonymousEndpointsTests`; health 200/503 shapes; OpenAPI drift
+  - [x] 3.2 Configure JWT bearer, fallback policy, `ICurrentUser`, `AnonymousEndpoints.cs`
+  - [x] 3.3 Implement the origin-secret and security-header middleware, Kestrel limits, options with `ValidateOnStart`
+  - [x] 3.4 Implement `/api/health`, `/api/health/live`, `/api/health/ready`; OpenTelemetry; commit `openapi/v1.json`
+  - [x] 3.5 Add `Dockerfile` and `.env.example`
+    - Note: image build not verified locally (no Docker); spec 06 builds it in CI
+  - [x] 3.6 Verify all tests pass and coverage ≥ 80%
+    - 160 tests pass; merged coverage 95.7% line, 86.4% branch
+- [x] 4. CI `light`
+  - [x] 4.1 Record the baseline: no club-api workflow
+    - Baseline: `.github/workflows` had `automation-ci.yml`, `automation.yml`, `security.yml`, `web-ci.yml`; no club-api workflow
+  - [x] 4.2 Copy `.github/stacks/net-services/ci.yml` to `.github/workflows/club-api-ci.yml`, `PATHS` = `services/club-api/**`
+    - `setup-dotnet` pinned to v6 (current major). The 80% floor is checked on the merged cobertura report in its own step: the template's `/p:Threshold` checks each project's partial merge (integration alone is 78%) and would fail a 95.7% total
+  - [x] 4.3 Verify the workflow runs green (Testcontainers on the runner)
+    - ⚠️ pending first push: no commits were requested. Verified locally: YAML parses, the gate and the CI coverage command pass, the floor script passes at 95.65% and fails at 79%
+- [x] 5. Update instructions with measured facts `light`
+  - [x] 5.1 Record the measured gate durations and test counts
+    - Warm, developer machine: build 10 s, tests 21 s, format 43 s, coverage run 38 s; 11 architecture + 82 unit + 67 integration tests
+  - [x] 5.2 Update `club-api.overview.instructions.md` (modular tree, shared blocks, commands)
+  - [x] 5.3 Verify the validation gate passes

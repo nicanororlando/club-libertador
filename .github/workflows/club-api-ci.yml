@@ -1,0 +1,110 @@
+# club-api gate (`net-services`), from .github/stacks/net-services/ci.yml.
+# Integration tests use Testcontainers (mongo:8 replica set); Docker is available on ubuntu-latest runners.
+name: club-api
+
+on:
+  push:
+    branches-ignore: [main] # main is reached through PRs; deploy.yml re-runs every gate before deploying
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: club-api-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: club-api changes
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PATHS: '^(services/club-api/|\.github/workflows/club-api-ci\.yml$)'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
+             || git diff --name-only "$BASE" HEAD | grep -qE "$PATHS"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  validate:
+    name: club-api gate
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/club-api
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+
+      # Breaking-change check of the committed contract against the PR base (spec 05). The base copy is written inside
+      # the workspace because the oasdiff action runs in a container that only mounts the workspace.
+      - name: Base API contract (PRs)
+        id: base-contract
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        env: { BASE_REF: '${{ github.base_ref }}' }
+        run: |
+          if git cat-file -e "origin/$BASE_REF:services/club-api/openapi/v1.json" 2>/dev/null; then
+            git show "origin/$BASE_REF:services/club-api/openapi/v1.json" > .oasdiff-base.json
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: API contract breaking changes (oasdiff)
+        if: steps.base-contract.outputs.exists == 'true'
+        uses: oasdiff/oasdiff-action/breaking@533dbf3adf9462a3f4fe58bd61231c977d837342 # v0.2.3
+        with:
+          base: .oasdiff-base.json
+          revision: services/club-api/openapi/v1.json
+          fail-on: ERR
+          review: 'false' # never upload the contract to oasdiff.com
+          github-token: ''
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: services/club-api/global.json
+
+      - name: Restore (locked)
+        run: dotnet restore --locked-mode
+
+      - name: Build (warnings as errors)
+        run: dotnet build -warnaserror --no-restore
+
+      - name: Format check
+        run: dotnet format --verify-no-changes --no-restore
+
+      # -m:1 + MergeWith: one report merged across the test projects. The floor is checked on the merged
+      # report in the next step, because coverlet's /p:Threshold would check each project's partial result.
+      - name: Unit and integration tests (coverage, coverlet.msbuild)
+        run: dotnet test --no-build -m:1 /p:CollectCoverage=true "/p:CoverletOutput=$GITHUB_WORKSPACE/services/club-api/TestResults/" "/p:MergeWith=$GITHUB_WORKSPACE/services/club-api/TestResults/coverage.json" /p:CoverletOutputFormat=json%2ccobertura
+
+      - name: Line coverage >= 80% (merged report)
+        run: |
+          rate=$(grep -o -m1 'line-rate="[0-9.]*"' TestResults/coverage.cobertura.xml | grep -o '[0-9.]*')
+          awk -v rate="$rate" 'BEGIN { printf "Line coverage: %.2f%%\n", rate * 100; exit (rate < 0.80) }'
+
+      - name: Changed-lines coverage >= 90% (PRs)
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        env: { BASE_REF: '${{ github.base_ref }}' }
+        run: pipx run diff-cover services/club-api/TestResults/*.cobertura.xml --compare-branch="origin/$BASE_REF" --fail-under=90
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: club-api-test-results
+          path: services/club-api/TestResults/
+          retention-days: 14

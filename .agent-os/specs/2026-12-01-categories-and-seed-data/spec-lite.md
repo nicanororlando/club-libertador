@@ -1,0 +1,1 @@
+Catalog categories (ten defaults, admin create/rename/reorder/delete-when-unused) with `/admin/categorias`, and an admin-only, environment-gated, idempotent seed with per-module contributors for local and n2a.

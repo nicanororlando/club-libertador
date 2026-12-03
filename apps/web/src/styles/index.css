@@ -1,0 +1,68 @@
+@layer theme, base, components, utilities;
+
+@import 'tailwindcss';
+@import './theme.css';
+@import './utilities.css';
+
+@layer base {
+  /* Follows the system unless the member picked a theme (theme.css, public/theme-init.js). */
+  :root {
+    --header-height: var(--spacing-header);
+    color-scheme: light dark;
+  }
+
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+  }
+
+  [data-theme='light'] {
+    color-scheme: light;
+  }
+
+  /* "Letra grande": every rem-based size scales with the root. */
+  :root[data-text-size='large'] {
+    font-size: 112.5%;
+  }
+
+  html {
+    scroll-padding-top: var(--header-height);
+  }
+
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    font-size-adjust: from-font;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background-color: var(--color-lime);
+    color: var(--color-deep-end);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

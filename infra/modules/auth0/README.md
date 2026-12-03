@@ -1,0 +1,3 @@
+# modules/auth0
+
+One Auth0 tenant as code: Spanish Universal Login (new experience), branding, attack protection, MFA factors (OTP; email with a custom provider), connections (`Username-Password-Authentication`, passwordless `email`, and `google-oauth2` only when `google_client_id` is set; its secret is write-only), the API (RS256, 10-minute tokens), SPA `web` (HTTPS callbacks, refresh-token rotation), optional `web-local`, the `club-api-management` M2M client, the `club-claims` post-login Action (`actions/club-claims.js`: email, email_verified, name and mfa claims; MFA for admins), the custom domain with verification, an optional custom email provider with Spanish templates, and the automation users. Owner steps: `docs/runbooks/auth0-setup.md`.
