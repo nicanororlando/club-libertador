@@ -25,6 +25,7 @@ interface Fixtures {
   failOnPageErrors: void
   // Every test starts without sign-in configured; mockConfig() in a test overrides it.
   defaultRuntimeConfig: void
+  failOnUnmockedApi: void
 }
 
 interface Options {
@@ -48,6 +49,29 @@ export const test = base.extend<Fixtures & Options>({
       })
       await provide()
       expect(errors).toEqual([])
+    },
+    { auto: true },
+  ],
+  // MSW doesn't run in e2e, and the preview server proxies /api to a local API that may or may
+  // not be running: a request without a page.route() mock would pass or fail by timing. This
+  // route is registered first, so every mock a test adds wins over it; what still reaches it is
+  // answered 404 and fails the test, naming the request.
+  failOnUnmockedApi: [
+    async ({ page }, provide) => {
+      const unmocked: string[] = []
+      await page.route(
+        (url) => url.pathname.startsWith('/api/'),
+        (route) => {
+          const request = route.request()
+          unmocked.push(`${request.method()} ${new URL(request.url()).pathname}`)
+          return route.fulfill({
+            status: 404,
+            json: { errors: [{ code: 'not_found', description: 'No mock for this request' }] },
+          })
+        },
+      )
+      await provide()
+      expect(unmocked, 'API requests without a page.route() mock').toEqual([])
     },
     { auto: true },
   ],

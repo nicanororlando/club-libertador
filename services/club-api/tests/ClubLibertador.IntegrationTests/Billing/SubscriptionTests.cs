@@ -41,7 +41,7 @@ public sealed class SubscriptionTests(BillingFactory factory) : IClassFixture<Bi
         var checkout = await ApiJson.ContentAsync<CheckoutResponse>(response);
         var (request, key) = Assert.Single(factory.MercadoPago.Created, c => c.Request.ExternalReference == checkout.CheckoutId);
         Assert.Equal(checkout.CheckoutId, key);
-        Assert.Equal((member.Email, 5900, "Club Libertador – Customer"), (request.PayerEmail, request.AmountArs, request.Reason));
+        Assert.Equal((member.Email, 5900, "Club Libertador – Cliente"), (request.PayerEmail, request.AmountArs, request.Reason));
         Assert.Equal($"{ApiFactory.AppPublicUrl}/membresia?checkout={checkout.CheckoutId}", request.BackUrl);
         var trialEnd = factory.Time.GetUtcNow().AddMonths(1);
         Assert.Equal(trialEnd, request.StartDate);

@@ -4,6 +4,8 @@ export const uiLabels = {
   skipLink: 'Saltar al contenido',
   primaryNavigation: 'Principal',
   mobileNavigation: 'Accesos rápidos',
+  // The header's day/night switch; pressed means the dark theme is on.
+  darkTheme: 'Modo noche',
   loading: 'Cargando…',
   routeError: {
     title: 'No pudimos cargar esta página',

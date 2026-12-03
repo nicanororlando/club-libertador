@@ -3,6 +3,7 @@ import { useId, useRef, useState, type ReactNode } from 'react'
 import { Heading } from '@/components/ui/Heading'
 import { StepNumber } from '@/components/ui/StepNumber'
 import { welcomeCopy } from '@/data/es-AR/welcome'
+import { useInView } from '@/hooks/useInView'
 
 import { TourControls, TourMarkers } from './TourControls'
 import { useAutoAdvance } from './useAutoAdvance'
@@ -22,17 +23,35 @@ export interface TourStep {
   illustration: (live: boolean) => ReactNode
 }
 
+interface WelcomeTourProps {
+  steps: readonly TourStep[]
+  // The heading's id, when the page links to it (the landing's #como-funciona).
+  headingId?: string
+  // The heading's size: 2 as a section of its own (the landing), 3 inside the member welcome.
+  titleLevel?: 2 | 3
+  // Shown under the title, before the step markers (the landing's members/businesses switch).
+  toolbar?: ReactNode
+}
+
 // "Cómo funciona" as a carousel of steps: a native scroll-snap track (swipe on phones) with
 // Pause/Play, Previous/Next and one marker per step. It advances every 6 s unless paused,
-// with reduced motion, hidden, hovered or focused.
-export function WelcomeTour({ steps }: { steps: readonly TourStep[] }) {
-  const headingId = useId()
+// with reduced motion, off screen, hidden, hovered or focused.
+export function WelcomeTour({
+  steps,
+  headingId: givenHeadingId,
+  titleLevel = 3,
+  toolbar,
+}: WelcomeTourProps) {
+  const generatedHeadingId = useId()
+  const headingId = givenHeadingId ?? generatedHeadingId
+  const sectionRef = useRef<HTMLElement>(null)
+  const inView = useInView(sectionRef)
   const toggleRef = useRef<HTMLButtonElement>(null)
   const previousRef = useRef<HTMLButtonElement>(null)
   const nextRef = useRef<HTMLButtonElement>(null)
   const [announcement, setAnnouncement] = useState('')
   const count = steps.length
-  const playback = useTourPlayback({ count, toggleRef })
+  const playback = useTourPlayback({ count, inView, toggleRef })
   const carousel = useSnapCarousel({
     onSettle: (index: number, source: NavigationSource) => {
       const step = steps[index]
@@ -57,6 +76,7 @@ export function WelcomeTour({ steps }: { steps: readonly TourStep[] }) {
 
   return (
     <section
+      ref={sectionRef}
       aria-labelledby={headingId}
       aria-roledescription={copy.roleDescription}
       data-motion={playback.running ? 'running' : 'paused'}
@@ -64,7 +84,7 @@ export function WelcomeTour({ steps }: { steps: readonly TourStep[] }) {
       {...playback.focusHandlers}
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <Heading level={3} as="h2" id={headingId}>
+        <Heading level={titleLevel} as="h2" id={headingId}>
           {copy.title}
         </Heading>
         <TourControls
@@ -79,6 +99,7 @@ export function WelcomeTour({ steps }: { steps: readonly TourStep[] }) {
           nextRef={nextRef}
         />
       </div>
+      {toolbar}
       <TourMarkers
         titles={steps.map((step) => step.title)}
         current={index}

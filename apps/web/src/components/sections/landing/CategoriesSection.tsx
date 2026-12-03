@@ -19,7 +19,6 @@ import { Heading } from '@/components/ui/Heading'
 import { Section } from '@/components/ui/Section'
 import { ToggleChip } from '@/components/ui/ToggleChip'
 import { landing } from '@/data/es-AR/landing'
-import { cn } from '@/lib/cn'
 import { sectionIds } from '@/data/sectionIds'
 
 const copy = landing.categories
@@ -40,15 +39,10 @@ const icons: Record<CategoryExample['category'], LucideIcon> = {
 }
 
 // How a promotion looks to a member, with a generic benefit: an example, never a real business.
-function ExamplePromotion({ example, entering }: { example: CategoryExample; entering: boolean }) {
+function ExamplePromotion({ example }: { example: CategoryExample }) {
   const Icon = icons[example.category]
   return (
-    <article
-      className={cn(
-        'overflow-hidden rounded-card border border-border bg-surface shadow-card',
-        entering && 'enter-rise',
-      )}
-    >
+    <article className="enter-rise overflow-hidden rounded-card border border-border bg-surface shadow-card">
       <div className="relative flex h-44 items-center justify-center bg-linear-to-br from-primary-soft to-teal-soft text-primary">
         <Icon aria-hidden="true" className="size-16" strokeWidth={1.5} />
         <Badge tone="lime" className="absolute top-4 right-4">
@@ -73,13 +67,6 @@ function ExamplePromotion({ example, entering }: { example: CategoryExample; ent
 // The club's categories as a small explorer: choosing one shows an example promotion.
 export function CategoriesSection() {
   const [selected, setSelected] = useState<CategoryExample>(copy.examples[0])
-  // The first example is there when the page loads; only the ones the visitor chooses rise in.
-  const [chosen, setChosen] = useState(false)
-
-  function choose(example: CategoryExample) {
-    setSelected(example)
-    setChosen(true)
-  }
   return (
     <Section aria-labelledby={sectionIds.categories}>
       <div className="grid items-start gap-12 lg:grid-cols-2">
@@ -96,7 +83,7 @@ export function CategoriesSection() {
                   key={example.category}
                   label={example.category}
                   pressed={example === selected}
-                  onClick={() => choose(example)}
+                  onClick={() => setSelected(example)}
                 />
               ))}
             </div>
@@ -104,7 +91,7 @@ export function CategoriesSection() {
         </div>
         <div className="flex reveal-up flex-col gap-3">
           <div aria-live="polite">
-            <ExamplePromotion key={selected.category} example={selected} entering={chosen} />
+            <ExamplePromotion key={selected.category} example={selected} />
           </div>
           <p className="text-ink-subtle">{copy.disclaimer}</p>
         </div>

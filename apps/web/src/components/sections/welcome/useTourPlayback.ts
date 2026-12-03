@@ -5,14 +5,17 @@ import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
 
 interface PlaybackOptions {
   count: number
+  // Whether the tour is on screen: it starts advancing once the person scrolls to it.
+  inView: boolean
   // The Pause/Play button: focusing it doesn't pause, so it can start the tour again.
   toggleRef: RefObject<HTMLButtonElement | null>
 }
 
 // Whether the tour advances on its own. It plays by default, but never by default with reduced
 // motion (the person can still press Play); a Pause/Play choice or navigating by hand wins. It
-// also waits while the page is hidden, the pointer rests on the slides or the focus is inside.
-export function useTourPlayback({ count, toggleRef }: PlaybackOptions) {
+// also waits while the page is hidden, the tour is off screen, the pointer rests on the slides
+// or the focus is inside.
+export function useTourPlayback({ count, inView, toggleRef }: PlaybackOptions) {
   const reducedMotion = usePrefersReducedMotion()
   const visible = useDocumentVisible()
   const [choice, setChoice] = useState<boolean | null>(null)
@@ -38,7 +41,7 @@ export function useTourPlayback({ count, toggleRef }: PlaybackOptions) {
 
   return {
     playing,
-    running: playing && visible && !hovering && !focused && count > 1,
+    running: playing && visible && inView && !hovering && !focused && count > 1,
     toggle,
     stop,
     focusHandlers,

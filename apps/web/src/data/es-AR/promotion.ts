@@ -114,7 +114,7 @@ export const promotionCopy = {
     business_not_found: 'Todavía no registraste tu comercio.',
     concurrent_update:
       'Tu promoción cambió mientras la editabas. Recargá la página e intentá de nuevo.',
-    business_plan_required: 'Necesitás el plan Business o Premium para publicar una promoción.',
+    business_plan_required: 'Necesitás el plan Negocios o Premium para publicar una promoción.',
     invalid_image: `La foto no es válida: tiene que ser JPG, PNG o WebP de hasta ${maxMegabytes} MB, 16:9 y al menos ${PROMOTION_IMAGE.minWidth} px de ancho.`,
     payload_too_large: `La foto pesa más de ${maxMegabytes} MB.`,
     upload_ticket_not_found: 'El permiso para subir la foto venció. Intentá de nuevo.',

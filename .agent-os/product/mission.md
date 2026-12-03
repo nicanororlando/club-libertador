@@ -37,7 +37,7 @@ Today a "member" shows a screenshot or a card that nobody can check, and nothing
 ### Members
 
 - **Sign-in without friction:** email and password, Google, or a one-time code by email (passwordless).
-- **Plans and subscription:** Customer, Business and Premium plans paid monthly with Mercado Pago, free trial months, pause, cancel and reactivate.
+- **Plans and subscription:** Cliente, Negocios and Premium plans paid monthly with Mercado Pago, free trial months, pause, cancel and reactivate.
 - **Promotion feed:** large image-first cards, category filter, server-side search by promotion or business name, promotion detail with address, phone and hours.
 - **Live credential:** the home screen shows a rotating signed QR and a rotating two-word code with a live animation, so a screenshot is useless.
 

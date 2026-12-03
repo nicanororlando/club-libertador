@@ -68,15 +68,15 @@ describe('PlansPage', () => {
     expect(card.getByText(/9\.900/)).toBeVisible()
     expect(card.getByText(plansCopy.highlighted)).toBeVisible()
     expect(card.getByText(business.features[0]!)).toBeVisible()
-    expect(planCard('Customer').queryByText(plansCopy.highlighted)).not.toBeInTheDocument()
+    expect(planCard('Cliente').queryByText(plansCopy.highlighted)).not.toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
   })
 
   it('shows the free months to visitors', async () => {
     await renderPlans()
 
-    expect(planCard('Customer').getByText('1 mes gratis')).toBeVisible()
-    expect(planCard('Business').getByText('2 meses gratis')).toBeVisible()
+    expect(planCard('Cliente').getByText('1 mes gratis')).toBeVisible()
+    expect(planCard('Negocios').getByText('2 meses gratis')).toBeVisible()
   })
 
   it('shows the free months to members who have not used their trial', async () => {
@@ -182,7 +182,7 @@ describe('PlansPage', () => {
     const { container } = await renderPlans()
 
     const current = await screen.findByRole('button', {
-      name: `Elegir plan Customer: ${plansCopy.currentPlan}`,
+      name: `Elegir plan Cliente: ${plansCopy.currentPlan}`,
     })
     expect(current).toBeDisabled()
     expect(

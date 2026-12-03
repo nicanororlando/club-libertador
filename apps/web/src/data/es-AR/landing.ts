@@ -2,14 +2,10 @@ import type { StepItem } from '../types'
 
 const contactEmail = 'nicanororlando@gmail.com'
 
-// Shared with the member welcome's walkthrough (welcome.ts).
+// The title of "Cómo funciona" (the walkthrough, welcome.ts) and of its credential step.
 export const howItWorksTitle = 'Cómo funciona'
 
-export const credentialStep: StepItem = {
-  id: 'credencial',
-  title: 'Mostrá tu credencial',
-  description: 'Presentá tu credencial digital en el comercio y obtené el beneficio.',
-}
+export const credentialTitle = 'Mostrá tu credencial'
 
 // Example words for every illustrated credential (the landing's demo and the welcome walkthrough).
 export const exampleCredentialWords = [
@@ -45,7 +41,7 @@ export const landing = {
     demoAction: 'Probá cómo funciona',
     credentialCaption: 'Tu credencial digital',
     facts: [
-      'Pagás mes a mes, en pesos',
+      'Ahorrás en los comercios del pueblo',
       'Te das de baja cuando quieras',
       'Tu credencial va en el celular',
     ],
@@ -55,22 +51,6 @@ export const landing = {
     contact: 'Escribinos',
   },
   contactHref: `mailto:${contactEmail}`,
-  howItWorks: {
-    title: howItWorksTitle,
-    steps: [
-      {
-        id: 'suscribite',
-        title: 'Suscribite',
-        description: 'Elegí el plan que mejor se adapte a vos y sumate al club.',
-      },
-      {
-        id: 'promociones',
-        title: 'Encontrá promociones',
-        description: 'Cada comercio adherido publica su promoción para los socios.',
-      },
-      credentialStep,
-    ] satisfies readonly StepItem[],
-  },
   // The interactive example of a redemption: a simulation, nothing is sent or recorded. Its
   // counter copy mirrors the real screens (redemption.ts; landing.test.ts keeps them equal).
   demo: {
@@ -132,7 +112,7 @@ export const landing = {
     title: '¿Tenés un comercio?',
     description:
       'Sumá tu comercio al club, publicá tu promoción y llegá a los socios de Libertador San Martín.',
-    action: 'Conocé el plan Business',
+    action: 'Conocé el plan Negocios',
     prelaunchAction: 'Escribinos para sumarte',
     benefits: [
       {

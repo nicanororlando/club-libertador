@@ -20,7 +20,7 @@ const linkClasses =
 // description for screen readers.
 function HeroCredential() {
   return (
-    <div aria-hidden="true" data-ring="still" className="hidden enter-slide lg:block">
+    <div aria-hidden="true" data-ring="still" className="hidden enter-rise lg:block">
       <PhoneFrame caption={hero.credentialCaption} tone="onDark" size="compact">
         <ExampleCredentialScreen words={exampleCredentialWords[0]} />
       </PhoneFrame>

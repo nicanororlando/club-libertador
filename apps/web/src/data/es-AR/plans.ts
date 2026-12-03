@@ -3,7 +3,7 @@ import type { PlanTeaserItem } from '../types'
 export const plansCopy = {
   documentTitle: 'Planes · Club Libertador',
   description:
-    'Los planes del Club Libertador: Customer, Business y Premium. Pagás mes a mes, en pesos.',
+    'Los planes del Club Libertador: Cliente, Negocios y Premium. Pagás mes a mes, en pesos.',
   eyebrow: 'Planes',
   title: 'Elegí tu plan',
   lead: 'Pagás mes a mes, en pesos. Los meses gratis valen para tu primera suscripción.',
@@ -21,7 +21,7 @@ export const plansCopy = {
 
 // Pre-launch teaser: static copy, because pre-launch mode never calls /api (DEC-001 prices).
 export const staticPlanTeaser: readonly PlanTeaserItem[] = [
-  { code: 'CUSTOMER', displayName: 'Customer', priceArs: 5900 },
-  { code: 'BUSINESS', displayName: 'Business', priceArs: 9900 },
+  { code: 'CUSTOMER', displayName: 'Cliente', priceArs: 5900 },
+  { code: 'BUSINESS', displayName: 'Negocios', priceArs: 9900 },
   { code: 'PREMIUM', displayName: 'Premium', priceArs: 13000 },
 ]

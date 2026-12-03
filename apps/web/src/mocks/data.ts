@@ -35,7 +35,7 @@ import type {
 export const mockPlans: PlanResponse[] = [
   {
     code: 'CUSTOMER',
-    displayName: 'Customer',
+    displayName: 'Cliente',
     priceArs: 5900,
     currency: 'ARS',
     freeMonths: 1,
@@ -47,7 +47,7 @@ export const mockPlans: PlanResponse[] = [
   },
   {
     code: 'BUSINESS',
-    displayName: 'Business',
+    displayName: 'Negocios',
     priceArs: 9900,
     currency: 'ARS',
     freeMonths: 2,
@@ -65,7 +65,7 @@ export const mockPlans: PlanResponse[] = [
     currency: 'ARS',
     freeMonths: 2,
     features: [
-      'Todo lo de Customer y Business: tu comercio con una promoción activa y acceso a todas las promociones como socio',
+      'Todo lo de Cliente y Negocios: tu comercio con una promoción activa y acceso a todas las promociones como socio',
     ],
     highlighted: false,
   },
@@ -263,7 +263,7 @@ export const mockDevPreapproval: DevPreapprovalResponse = {
   id: 'pre_01',
   checkoutId: 'chk_01',
   plan: 'BUSINESS',
-  planName: 'Business',
+  planName: 'Negocios',
   amountArs: 9900,
   trial: true,
   startDate: '2027-02-02T15:00:00.000Z',

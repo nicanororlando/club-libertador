@@ -264,7 +264,7 @@ describe('admin members page', () => {
     await userEvent.type(months, '3')
     await userEvent.selectOptions(
       within(dialog).getByRole('combobox', { name: adminCopy.grantDialog.plan }),
-      'Business',
+      'Negocios',
     )
     await userEvent.click(
       within(dialog).getByRole('button', { name: adminCopy.grantDialog.submit }),

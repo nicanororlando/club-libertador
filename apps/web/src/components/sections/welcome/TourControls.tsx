@@ -21,7 +21,8 @@ interface TourControlsProps {
   nextRef: RefObject<HTMLButtonElement | null>
 }
 
-// Pause/Play first (its visible label changes, so no aria-pressed), then Previous and Next.
+// Pause/Play first (an icon whose accessible name changes, so no aria-pressed), then Previous and
+// Next.
 export function TourControls({
   playing,
   onToggle,
@@ -39,11 +40,11 @@ export function TourControls({
       <button
         ref={toggleRef}
         type="button"
+        aria-label={playing ? copy.pause : copy.play}
         onClick={onToggle}
-        className={cn(controlClasses, 'px-4')}
+        className={controlClasses}
       >
         <ToggleIcon aria-hidden="true" className="size-4" />
-        {playing ? copy.pause : copy.play}
       </button>
       <button
         ref={previousRef}
@@ -83,7 +84,7 @@ function fillClasses(index: number, current: number, timed: boolean): string {
 }
 
 // The step indicators: one button per step. The current one is marked by aria-current, its
-// underlined label (a shape, not only a color) and its bar, which fills until the next step.
+// stronger label and its bar, which fills until the next step.
 export function TourMarkers({ titles, current, timed, onSelect }: TourMarkersProps) {
   return (
     <nav aria-label={copy.markersLabel}>
@@ -105,7 +106,7 @@ export function TourMarkers({ titles, current, timed, onSelect }: TourMarkersPro
                   className={cn('absolute inset-0 bg-primary', fillClasses(index, current, timed))}
                 />
               </span>
-              <span className="font-medium decoration-2 underline-offset-4 group-aria-[current=step]:underline">
+              <span className="font-medium">
                 <span className="sr-only">{copy.markerPrefix}</span> {index + 1}{' '}
                 <span className="sr-only md:not-sr-only">{title}</span>
               </span>

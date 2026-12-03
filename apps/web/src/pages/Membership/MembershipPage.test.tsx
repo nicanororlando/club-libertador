@@ -145,7 +145,7 @@ describe('MembershipPage', () => {
     await renderMembership()
 
     expect(
-      screen.getByText(copy.summary.complimentary('Business', formatDate(until))),
+      screen.getByText(copy.summary.complimentary('Negocios', formatDate(until))),
     ).toBeVisible()
   })
 

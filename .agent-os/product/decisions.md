@@ -10,17 +10,19 @@
 
 Club Libertador is a local discount club for Libertador San Martín, built as an installable web app (PWA) with the user interface in Spanish (`es-AR`). The MVP keeps the scope of the previous application (members, plans, businesses with one active promotion each, promotion feed, administration) and adds what it lacked:
 
-- **Paid subscriptions** with Mercado Pago (Customer, Business, Premium; monthly, ARS, free trial months).
+- **Paid subscriptions** with Mercado Pago (Cliente, Negocios, Premium; monthly, ARS, free trial months).
 - **Real in-store redemption with a "live credential".** The member's home screen shows a rotating signed QR, renewed every 25 s, valid 45 s and usable once, plus a rotating two-word code (for example "manzana dorada") and a live animation. The shop employee scans the QR with the phone's normal camera on a counter device the owner paired once. The server checks that the membership is active, shows a large green or red screen, and records the redemption automatically. The QR identifies only the member: the promotion follows from the paired device, because each business has a single active promotion. The two words are the fallback, typed on the paired device.
 - **No redemption limit.** Every valid redemption is recorded; per-promotion limits are a later option.
-- **One active promotion per business, always.** A business has at most one active promotion at any time, whatever its plan (Business or Premium); this is enforced by the API (a unique index on the active promotion per business) and no plan, copy, admin action or feature may offer more.
+- **One active promotion per business, always.** A business has at most one active promotion at any time, whatever its plan (Negocios or Premium); this is enforced by the API (a unique index on the active promotion per business) and no plan, copy, admin action or feature may offer more.
 - **Plans** (reference data read from configuration at startup, so a price change needs a restart, not a rebuild). The features below are the exact copy shown on the pricing page:
 
 | Code | Name | Monthly price (ARS) | Free months | Features (Spanish copy) |
 |---|---|---:|---:|---|
-| `CUSTOMER` | Customer | 5900 | 1 | Accedé a todas las promociones · Canjeá con tu credencial digital en comercios locales |
-| `BUSINESS` | Business | 9900 | 2 | Publicá una promoción activa para tu comercio · Gestioná el perfil de tu comercio · Mirá visitas y canjes de tu promoción |
-| `PREMIUM` | Premium | 13000 | 2 | Todo lo de Customer y Business: tu comercio con una promoción activa y acceso a todas las promociones como socio |
+| `CUSTOMER` | Cliente | 5900 | 1 | Accedé a todas las promociones · Canjeá con tu credencial digital en comercios locales |
+| `BUSINESS` | Negocios | 9900 | 2 | Publicá una promoción activa para tu comercio · Gestioná el perfil de tu comercio · Mirá visitas y canjes de tu promoción |
+| `PREMIUM` | Premium | 13000 | 2 | Todo lo de Cliente y Negocios: tu comercio con una promoción activa y acceso a todas las promociones como socio |
+
+Display names changed on 2026-12-03 to Cliente / Negocios / Premium (plan codes `CUSTOMER`, `BUSINESS`, `PREMIUM` are unchanged).
 
 - **Free trial once per member:** the plan's free months apply only to a member's first paid subscription; later subscriptions and plan changes start charging at once.
 - **Administrators don't touch Mercado Pago charges.** They grant complimentary access (1–24 months, with a plan, no payment) and can end it; paid subscriptions are changed only by the member.
@@ -44,7 +46,7 @@ The previous application (`club-libertador-old`) had the catalog and administrat
 
 - Members need a phone with internet at the counter; shops need a paired phone with a camera.
 - Redemption data gives businesses real metrics and adds personal data to protect (`security.md` §3).
-- The previous app's Premium copy ("promociones ilimitadas", "análisis avanzados", "soporte prioritario") is dropped: Premium is the union of Customer and Business, never more promotions (IDEA-003, accepted).
+- The previous app's Premium copy ("promociones ilimitadas", "análisis avanzados", "soporte prioritario") is dropped: Premium is the union of Cliente and Negocios, never more promotions (IDEA-003, accepted).
 
 ## 2026-11-30: Modular monolith and SPA in a single repository
 

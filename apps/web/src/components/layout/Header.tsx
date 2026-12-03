@@ -2,6 +2,7 @@ import { NavLink } from 'react-router'
 
 import { Container } from '@/components/ui/Container'
 import { uiLabels } from '@/data/es-AR/uiLabels'
+import { ThemeToggle } from '@/features/preferences/ThemeToggle'
 import { useNavigation } from '@/features/session/navigation'
 import { SessionControl } from '@/features/session/SessionControl'
 
@@ -30,7 +31,10 @@ export function Header() {
                 ))}
               </ul>
             </nav>
-            <SessionControl />
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <SessionControl />
+            </div>
           </div>
         </Container>
       </div>

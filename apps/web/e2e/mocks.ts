@@ -128,10 +128,13 @@ function redirect(route: Route, location: string) {
 }
 
 // Mocks the Auth0 tenant end to end: /authorize returns at once to /callback with a code,
-// /oauth/token answers with tokens, and /v2/logout returns to the app.
+// /oauth/token answers with tokens, and /v2/logout returns to the app. Signing in or out passes
+// through the visitor's landing, which may ask for the plans, so those are mocked too (a test
+// that needs them to fail calls mockPlans() after this).
 export async function mockAuth0(page: Page, me: MeResponse = mockMe) {
   let nonce = ''
   await mockConfig(page, signInConfig)
+  await mockPlans(page)
   await page.route(`https://${auth0Domain}/authorize?**`, (route) => {
     const params = new URL(route.request().url()).searchParams
     nonce = params.get('nonce') ?? ''

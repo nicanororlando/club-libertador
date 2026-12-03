@@ -13,7 +13,7 @@
 
 **Goal:** a resident can sign in, pay a plan with Mercado Pago and see an active membership. · **Success criteria:** a new user goes from the landing page to an active (trial or paid) subscription in under 3 minutes; subscription changes apply on the next request.
 
-- [ ] Landing and plans - public landing page and plan cards with the prices, free months and exact feature copy of DEC-001 (Premium = Customer + Business, one active promotion) `S`
+- [ ] Landing and plans - public landing page and plan cards with the prices, free months and exact feature copy of DEC-001 (Premium = Cliente + Negocios, one active promotion) `S`
 - [ ] Sign-in with Auth0 - email + password, Google and passwordless email code; sign-out; member profile created on first sign-in `M`
 - [ ] Members and entitlements - plan, subscription status and admin role resolved per request; admin bootstrap at go-live `S`
 - [ ] Mercado Pago subscriptions - checkout per plan with free trial months, signed webhooks, pause (1–12 months, a daily job ends expired pauses), cancel ("botón de baja") and reactivate, failed-payment handling `L`
@@ -27,7 +27,7 @@
 
 - [ ] Categories - default set (Supermercados, Restaurantes, Indumentaria, Salud, Servicios, Ferreterías, Belleza, Tecnología, Educación, Entretenimiento) and admin management (create, rename, reorder, delete only when unused) `S`
 - [ ] Seed data - synthetic members, businesses, promotions and categories for local, automation and n2a demos (never in prod) `S`
-- [ ] Business profile - registration (Business or Premium plan with an active subscription), profile edit, one business per owner `M`
+- [ ] Business profile - registration (Negocios or Premium plan with an active subscription), profile edit, one business per owner `M`
 - [ ] Promotion publishing - one active promotion per business with title, description, expiry and an image uploaded directly to Cloudinary (cropped to 16:9) `M`
 - [ ] Promotion feed - image-first cards, category filter, server-side search (title or business name, accent-insensitive), paging `M`
 - [ ] Promotion detail - full information, address, phone, hours, "present your credential" note, view counter `S`

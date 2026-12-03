@@ -2,6 +2,7 @@ import { exampleCredentialWords, landing } from '@/data/es-AR/landing'
 import { notFound } from '@/data/es-AR/notFound'
 import { plansCopy } from '@/data/es-AR/plans'
 import { sessionCopy } from '@/data/es-AR/session'
+import { welcomeCopy } from '@/data/es-AR/welcome'
 import { paths } from '@/data/paths'
 import { sectionIds } from '@/data/sectionIds'
 
@@ -25,9 +26,9 @@ test.describe('landing and plans', () => {
     await page.getByRole('link', { name: landing.hero.action }).first().click()
 
     await expect(page).toHaveURL(paths.plans)
-    await expect(page.getByRole('heading', { level: 2, name: 'Business' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Negocios' })).toBeVisible()
     expect((await makeAxeBuilder().analyze()).violations).toEqual([])
-    await page.getByRole('button', { name: plansCopy.chooseLabel('Business') }).click()
+    await page.getByRole('button', { name: plansCopy.chooseLabel('Negocios') }).click()
 
     await expect(page).toHaveURL(new RegExp(`^https://${auth0Domain}/authorize`))
   })
@@ -35,7 +36,9 @@ test.describe('landing and plans', () => {
   test('has no accessibility violations on the landing', async ({ page, makeAxeBuilder }) => {
     await mockPlans(page)
     await page.goto('/')
-    await expect(page.getByText('Premium')).toBeVisible()
+    await expect(
+      page.getByRole('heading', { level: 3, name: 'Premium', exact: true }),
+    ).toBeVisible()
 
     expect((await makeAxeBuilder().analyze()).violations).toEqual([])
   })
@@ -53,7 +56,7 @@ test.describe('landing and plans', () => {
       await mockPlans(page)
       await page.getByRole('button', { name: plansCopy.retry }).click()
 
-      await expect(page.getByRole('heading', { level: 2, name: 'Customer' })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 2, name: 'Cliente' })).toBeVisible()
     })
   })
 })
@@ -69,7 +72,9 @@ test.describe('landing examples', () => {
   })
 
   test('loads without layout shift or sideways scroll and links to the demo', async ({ page }) => {
-    await expect(page.getByText('Premium')).toBeVisible()
+    await expect(
+      page.getByRole('heading', { level: 3, name: 'Premium', exact: true }),
+    ).toBeVisible()
 
     expect(await cumulativeLayoutShift(page)).toBeLessThan(CLS_BUDGET)
     expect(await fitsViewportWidth(page)).toBe(true)
@@ -78,6 +83,36 @@ test.describe('landing examples', () => {
 
     await expect(page).toHaveURL(new RegExp(`#${sectionIds.demo}$`))
     await expect(page.getByRole('heading', { level: 2, name: demo.title })).toBeInViewport()
+  })
+
+  test('walks through how the club works, step by step', async ({ page, makeAxeBuilder }) => {
+    const tour = welcomeCopy.tour
+    const titles = [tour.plan, tour.discover, tour.credential, tour.confirmation].map(
+      (step) => step.title,
+    )
+    const region = page.getByRole('region', { name: tour.title })
+    const marker = (position: number) =>
+      region.getByRole('button', {
+        name: `${tour.markerPrefix} ${position} ${titles[position - 1]}`,
+      })
+    await region.scrollIntoViewIfNeeded()
+
+    await expect(region.getByRole('group', { name: /de 4$/ })).toHaveCount(4)
+    await expect(marker(1)).toHaveAttribute('aria-current', 'step')
+    await expect(region.getByRole('button', { name: tour.pause })).toBeVisible()
+    expect((await makeAxeBuilder().analyze()).violations).toEqual([])
+
+    await region.getByRole('button', { name: tour.next }).click()
+
+    await expect(marker(2)).toHaveAttribute('aria-current', 'step')
+    await expect(region.getByRole('status')).toHaveText(tour.status(2, 4, tour.discover.title))
+    await expect(region.getByRole('button', { name: tour.play })).toBeVisible()
+    await marker(4).click()
+    await expect(region.getByRole('status')).toHaveText(tour.status(4, 4, tour.confirmation.title))
+    expect(await fitsViewportWidth(page)).toBe(true)
+
+    await page.emulateMedia({ colorScheme: 'dark' })
+    expect((await makeAxeBuilder().analyze()).violations).toEqual([])
   })
 
   test('simulates a redemption by scanning and by typing the two words', async ({
@@ -159,7 +194,9 @@ test.describe('pre-launch mode', () => {
 
     await expect(page.getByText(landing.hero.prelaunchLead)).toBeVisible()
     await expect(page.getByRole('banner').getByText(sessionCopy.comingSoon)).toBeVisible()
-    await expect(page.getByText('Premium')).toBeVisible()
+    await expect(
+      page.getByRole('heading', { level: 3, name: 'Premium', exact: true }),
+    ).toBeVisible()
     expect((await makeAxeBuilder().analyze()).violations).toEqual([])
     expect(apiCalls).toEqual([])
   })

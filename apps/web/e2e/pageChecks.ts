@@ -4,18 +4,19 @@ import type { Page } from '@playwright/test'
 export const CLS_BUDGET = 0.1
 
 // One-shot entry animations (content rising or popping in) end in the final state; every axe scan
-// waits for them (fixtures.ts) so contrast is measured on the settled page. Looping and
-// scroll-driven ones keep going.
+// waits for them, and for color transitions (fixtures.ts), so contrast is measured on the settled
+// page. Looping and scroll-driven ones keep going.
 export async function settleEntryAnimations(page: Page) {
   await page.waitForFunction(() =>
-    document
-      .getAnimations()
-      .every(
-        (animation) =>
-          !(animation instanceof CSSAnimation) ||
-          !/^welcome-(rise|pop)$/.test(animation.animationName) ||
-          animation.playState === 'finished',
-      ),
+    document.getAnimations().every((animation) => {
+      // A color transition (for example right after a theme switch) is mid-way between colors.
+      if (animation instanceof CSSTransition) return animation.playState === 'finished'
+      return (
+        !(animation instanceof CSSAnimation) ||
+        !/^welcome-(rise|pop)$/.test(animation.animationName) ||
+        animation.playState === 'finished'
+      )
+    }),
   )
 }
 

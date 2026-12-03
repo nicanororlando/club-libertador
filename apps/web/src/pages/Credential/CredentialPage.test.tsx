@@ -79,7 +79,7 @@ describe('CredentialPage', () => {
     expect(await screen.findByText('manzana dorada')).toBeVisible()
     expect(screen.getByRole('img', { name: copy.qrLabel('manzana dorada') })).toBeVisible()
     expect(screen.getByRole('heading', { name: mockSubscriber.displayName })).toBeVisible()
-    expect(screen.getByText(copy.plan('Customer'))).toBeVisible()
+    expect(screen.getByText(copy.plan('Cliente'))).toBeVisible()
     const clockText = screen.getByText(/^12:00:0\d$/)
     const shownTime = clockText.textContent
     expect(screen.getByRole('progressbar', { name: /^Se renueva en 2[45] s$/ })).toBeVisible()

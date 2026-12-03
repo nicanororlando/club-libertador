@@ -47,7 +47,7 @@ describe('CancelMembershipPage', () => {
     )
     signInAs(mockSubscriber)
     const { container } = await renderCancelPage()
-    expect(screen.getByText(copy.current('Customer'))).toBeVisible()
+    expect(screen.getByText(copy.current('Cliente'))).toBeVisible()
     expect(await axe(container)).toHaveNoViolations()
 
     await userEvent.click(screen.getByRole('button', { name: copy.action }))

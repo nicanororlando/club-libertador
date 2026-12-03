@@ -51,7 +51,7 @@ export const terms: LegalDocumentContent = {
       id: 'comercios',
       heading: 'Comercios',
       paragraphs: [
-        'Los comercios con plan Business o Premium gestionan su perfil y su promoción, y se comprometen a respetar las promociones publicadas.',
+        'Los comercios con plan Negocios o Premium gestionan su perfil y su promoción, y se comprometen a respetar las promociones publicadas.',
       ],
     },
     {

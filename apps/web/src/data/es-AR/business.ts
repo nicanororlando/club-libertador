@@ -22,7 +22,7 @@ export const businessCopy = {
   noPlan: {
     title: 'Sumá tu comercio al club',
     description:
-      'Con el plan Business o Premium registrás tu comercio y publicás una promoción para los socios.',
+      'Con el plan Negocios o Premium registrás tu comercio y publicás una promoción para los socios.',
     action: 'Ver planes',
   },
   registerCta: {
@@ -35,7 +35,7 @@ export const businessCopy = {
     hidden: 'Oculto para los socios',
     suspended: 'El club suspendió tu comercio, así que no se muestra ni se puede editar.',
     planLapsed:
-      'Tu comercio no se muestra porque tu membresía ya no incluye un plan Business o Premium. Vuelve a verse en cuanto renueves.',
+      'Tu comercio no se muestra porque tu membresía ya no incluye un plan Negocios o Premium. Vuelve a verse en cuanto renueves.',
     renew: 'Ver planes',
     edit: 'Editar perfil',
     promotion: 'Mi promoción',
@@ -93,7 +93,7 @@ export const businessCopy = {
     business_not_found: 'Todavía no registraste tu comercio.',
     concurrent_update:
       'Tu comercio cambió mientras lo editabas. Recargá la página e intentá de nuevo.',
-    business_plan_required: 'Necesitás el plan Business o Premium para tu comercio.',
+    business_plan_required: 'Necesitás el plan Negocios o Premium para tu comercio.',
     rate_limited: 'Hiciste demasiados intentos. Probá en un minuto.',
     default: 'No pudimos guardar tu comercio. Intentá de nuevo.',
   },

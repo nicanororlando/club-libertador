@@ -177,6 +177,35 @@ describe('WelcomeTour', () => {
     expect(marker(2)).toHaveAttribute('aria-current', 'step')
   })
 
+  it('starts advancing only once it scrolls into view, and waits again when it leaves', () => {
+    const observed: ((entries: { isIntersecting: boolean }[]) => void)[] = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+          observed.push(callback)
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    const report = (isIntersecting: boolean) => act(() => observed.at(-1)?.([{ isIntersecting }]))
+    renderTour()
+
+    advance(ADVANCE_INTERVAL_MS * 2)
+    expect(marker(1)).toHaveAttribute('aria-current', 'step')
+    expect(button(copy.pause)).toBeVisible()
+    expect(screen.queryAllByText('en vivo')).toHaveLength(0)
+
+    report(true)
+    advance(ADVANCE_INTERVAL_MS)
+    expect(marker(2)).toHaveAttribute('aria-current', 'step')
+
+    report(false)
+    advance(ADVANCE_INTERVAL_MS * 2)
+    expect(marker(2)).toHaveAttribute('aria-current', 'step')
+  })
+
   it('stays still with reduced motion until the person presses Play', () => {
     preferReducedMotion()
     const { container } = renderTour()

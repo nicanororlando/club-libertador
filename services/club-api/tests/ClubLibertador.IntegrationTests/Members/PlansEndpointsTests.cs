@@ -25,18 +25,18 @@ public sealed class PlansEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
         Assert.Equal(3, envelope.Metadata.ContentItemCount);
         var plans = envelope.Content;
         Assert.Equal(
-            new PlanResponse(PlanCode.Customer, "Customer", 5900, "ARS", 1,
+            new PlanResponse(PlanCode.Customer, "Cliente", 5900, "ARS", 1,
                 ["Accedé a todas las promociones", "Canjeá con tu credencial digital en comercios locales"], false),
             plans[0],
             new PlanComparer());
         Assert.Equal(
-            new PlanResponse(PlanCode.Business, "Business", 9900, "ARS", 2,
+            new PlanResponse(PlanCode.Business, "Negocios", 9900, "ARS", 2,
                 ["Publicá una promoción activa para tu comercio", "Gestioná el perfil de tu comercio", "Mirá visitas y canjes de tu promoción"], true),
             plans[1],
             new PlanComparer());
         Assert.Equal(
             new PlanResponse(PlanCode.Premium, "Premium", 13000, "ARS", 2,
-                ["Todo lo de Customer y Business: tu comercio con una promoción activa y acceso a todas las promociones como socio"], false),
+                ["Todo lo de Cliente y Negocios: tu comercio con una promoción activa y acceso a todas las promociones como socio"], false),
             plans[2],
             new PlanComparer());
     }
@@ -72,7 +72,7 @@ public sealed class PlansEndpointsTests(ApiFactory factory) : IClassFixture<ApiF
     {
         var catalog = factory.Get<IPlanCatalog>();
 
-        Assert.Equal(new PlanInfo(PlanCode.Business, "Business", 9900, 2, true), await catalog.GetAsync(PlanCode.Business, Ct));
+        Assert.Equal(new PlanInfo(PlanCode.Business, "Negocios", 9900, 2, true), await catalog.GetAsync(PlanCode.Business, Ct));
         Assert.Equal(1, (await catalog.GetAsync(PlanCode.Customer, Ct))!.FreeMonths);
     }
 

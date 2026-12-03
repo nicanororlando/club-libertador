@@ -1,10 +1,11 @@
 import { credentialCopy } from './credential'
 import { discoveryCopy } from './discovery'
-import { credentialStep, exampleCredentialWords, howItWorksTitle } from './landing'
+import { credentialTitle, exampleCredentialWords, howItWorksTitle } from './landing'
 import { redemptionCopy } from './redemption'
 
 // The member welcome on the home page (members without access) and the "¡Ya sos socio!" card at
-// the top of the feed. The walkthrough's illustrations are examples: no real business or member.
+// the top of the feed. The walkthrough ("tour") is also the landing's "Cómo funciona"; its
+// illustrations are examples: no real business or member.
 export const welcomeCopy = {
   hello: (name: string) => `¡Hola, ${name}!`,
   title: 'Te damos la bienvenida a Club Libertador',
@@ -50,7 +51,7 @@ export const welcomeCopy = {
       illustrationLoading: 'Ejemplo de la lista de promociones.',
     },
     credential: {
-      title: credentialStep.title,
+      title: credentialTitle,
       description:
         'En el comercio abrí tu credencial: un QR que se renueva solo y dos palabras, por si no se puede escanear.',
       words: exampleCredentialWords,
@@ -66,6 +67,52 @@ export const welcomeCopy = {
       promotion: 'Promoción de ejemplo',
       time: redemptionCopy.result.time,
       illustration: 'Ejemplo de la pantalla verde que ve el comercio: Canje registrado.',
+    },
+    // Who the walkthrough is for: the landing switches it between members and businesses.
+    audience: {
+      label: 'Ver cómo funciona',
+      members: 'Para socios',
+      businesses: 'Para comercios',
+    },
+    // The same four steps, from the side of a business (always one active promotion, DEC-001).
+    business: {
+      join: {
+        title: 'Sumá tu comercio',
+        description:
+          'Elegí el plan Negocios o Premium y registrá tu comercio: nombre, rubro, dirección y horarios.',
+        name: 'Tu comercio',
+        category: 'Gastronomía',
+        address: 'Av. San Martín 123',
+        hours: 'Lun a sáb · 9 a 20 h',
+        illustration: 'Ejemplo del perfil de un comercio: nombre, rubro, dirección y horarios.',
+      },
+      publish: {
+        title: 'Publicá tu promoción',
+        description:
+          'Una promoción activa, con foto, a la vista de todos los socios del club. La cambiás cuando quieras.',
+        status: 'Publicada',
+        promotion: '15% de descuento en tu compra',
+        business: 'Tu comercio',
+        illustration: 'Ejemplo de una promoción publicada, con foto, título y comercio.',
+      },
+      scan: {
+        title: 'Escaneá la credencial',
+        description:
+          'En el mostrador escaneás el QR del socio con la cámara de tu celular, o ingresás sus dos palabras.',
+        hint: 'Apuntá al QR del socio',
+        illustration: 'Ejemplo de la cámara del celular del comercio escaneando el QR de un socio.',
+      },
+      results: {
+        title: 'Mirá los resultados',
+        description: 'Ves cuántos socios vieron y usaron tu promoción, semana a semana.',
+        views: 'Vistas',
+        redemptions: 'Canjes',
+        viewsValue: '248',
+        redemptionsValue: '37',
+        period: 'Últimos 30 días',
+        illustration:
+          'Ejemplo de los resultados de una promoción: 248 vistas y 37 canjes en los últimos 30 días.',
+      },
     },
   },
   faq: {
@@ -105,7 +152,7 @@ export const welcomeCopy = {
       },
       {
         id: 'credencial',
-        title: credentialStep.title,
+        title: credentialTitle,
         description: 'En el comercio abrí tu credencial y dejá que escaneen el QR.',
       },
     ],

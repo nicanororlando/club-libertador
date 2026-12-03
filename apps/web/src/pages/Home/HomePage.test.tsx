@@ -31,16 +31,29 @@ describe('HomePage for visitors', () => {
     for (const link of screen.getAllByRole('link', { name: landing.hero.action })) {
       expect(link).toHaveAttribute('href', paths.plans)
     }
-    for (const step of landing.howItWorks.steps) {
-      expect(screen.getByRole('heading', { name: step.title })).toBeVisible()
-    }
+    // "Cómo funciona" is the walkthrough with example data, linked as #como-funciona.
+    const tour = screen.getByRole('region', { name: welcomeCopy.tour.title })
+    expect(within(tour).getByRole('heading', { level: 2 })).toHaveAttribute(
+      'id',
+      sectionIds.howItWorks,
+    )
+    expect(within(tour).getAllByRole('group', { name: /de 4$/ })).toHaveLength(4)
+    expect(within(tour).getByText(welcomeCopy.tour.plan.description(true))).toBeInTheDocument()
+    expect(within(tour).getByText(welcomeCopy.tour.plan.freeMonth)).toBeInTheDocument()
+    expect(
+      within(tour).getByText(
+        welcomeCopy.tour.discover.illustration(formatList(landing.categories.items.slice(0, 3))),
+      ),
+    ).toBeInTheDocument()
+    expect(within(tour).getAllByText(landing.demo.counter.member).length).toBeGreaterThan(0)
+    expect(within(tour).getByRole('button', { name: welcomeCopy.tour.next })).toBeEnabled()
     expect(screen.getByRole('link', { name: landing.hero.demoAction })).toHaveAttribute(
       'href',
       `#${sectionIds.demo}`,
     )
     expect(screen.getByRole('heading', { level: 2, name: landing.demo.title })).toBeVisible()
     expect(section(sectionIds.categories).getAllByRole('button')).toHaveLength(10)
-    expect(await section(sectionIds.plansTeaser).findByText('Business')).toBeVisible()
+    expect(await section(sectionIds.plansTeaser).findByText('Negocios')).toBeVisible()
     expect(
       section(sectionIds.plansTeaser).getByText(landing.plansTeaser.audiences.BUSINESS),
     ).toBeVisible()
@@ -71,6 +84,7 @@ describe('HomePage in pre-launch mode', () => {
       'href',
       landing.contactHref,
     )
+    expect(screen.getByRole('region', { name: welcomeCopy.tour.title })).toBeVisible()
     expect(section(sectionIds.plansTeaser).getByText('Premium')).toBeVisible()
     expect(section(sectionIds.closing).getByText(landing.closing.prelaunchLead)).toBeVisible()
     expect(

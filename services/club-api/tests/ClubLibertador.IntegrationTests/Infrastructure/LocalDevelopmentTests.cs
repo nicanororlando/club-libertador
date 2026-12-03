@@ -135,7 +135,7 @@ public sealed class FakeCheckoutTests(DevAuthApiFactory factory) : IClassFixture
         var page = await ApiJson.ContentAsync<DevPreapprovalResponse>(await client.GetAsync(Preapproval(preapprovalId), Ct));
         var authorized = await client.PostAsync(Preapproval(preapprovalId, "/authorize"), null, Ct);
 
-        Assert.Equal((checkout.CheckoutId, PlanCode.Business, "Business", 9900, true, "pending"), (page.CheckoutId, page.Plan, page.PlanName, page.AmountArs, page.Trial, page.Status));
+        Assert.Equal((checkout.CheckoutId, PlanCode.Business, "Negocios", 9900, true, "pending"), (page.CheckoutId, page.Plan, page.PlanName, page.AmountArs, page.Trial, page.Status));
         Assert.Equal($"{DevAuthApiFactory.PublicUrl}/membresia?checkout={checkout.CheckoutId}", (await ApiJson.ContentAsync<DevCheckoutResult>(authorized)).BackUrl);
         var me = await EventuallyAsync(client, m => m.Entitled);
         Assert.Equal((PlanCode.Business, false), (me.Plan, me.TrialAvailable));

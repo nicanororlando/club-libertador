@@ -205,14 +205,6 @@
   }
 }
 
-/* The same rise without the fade, for content that is there when the page loads: its text is
-   never half-transparent, whatever reads the page in its first half second. */
-@utility enter-slide {
-  @media (prefers-reduced-motion: no-preference) {
-    animation: reveal-up var(--duration-slow) var(--ease-soft) both;
-  }
-}
-
 /* A block rises into place as it scrolls into view (decorative, so no fallback: without
    scroll-driven animations or with reduced motion it is simply in place). Only the position
    moves: a fade would leave text half-transparent while it enters. */

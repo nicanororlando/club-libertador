@@ -57,10 +57,10 @@ export const adminCatalogCopy = {
     status: 'Estado',
     visible: 'Visible para los socios',
     ownerMember: 'Socio dueño',
-    ownerPlan: 'Plan Business del dueño',
+    ownerPlan: 'Plan Negocios del dueño',
     ownerPlanRunning: 'Con suscripción vigente',
     ownerPlanUntil: (date: string) => `Hasta el ${date}`,
-    ownerPlanNone: 'Sin plan Business',
+    ownerPlanNone: 'Sin plan Negocios',
     suspendedOn: 'Suspendido el',
     suspendedReason: 'Motivo',
     suspend: 'Suspender comercio',
@@ -85,7 +85,7 @@ export const adminCatalogCopy = {
   activateDialog: {
     title: (name: string) => `¿Reactivar ${name}?`,
     description:
-      'Su promoción vuelve a mostrarse mientras el dueño tenga un plan Business o Premium.',
+      'Su promoción vuelve a mostrarse mientras el dueño tenga un plan Negocios o Premium.',
     confirm: 'Reactivar',
     pending: 'Reactivando…',
     cancel: 'Cancelar',

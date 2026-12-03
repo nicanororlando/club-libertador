@@ -10,13 +10,11 @@ import { paths } from '@/data/paths'
 import { useCategories } from '@/hooks/useCategories'
 import type { MeResponse } from '@/services/api-types'
 
-import { CredentialIllustration } from './CredentialIllustration'
-import { ConfirmationIllustration, FeedIllustration, PlanIllustration } from './TourIllustrations'
+import { tourSteps } from './tourSteps'
 import { WelcomeFaq } from './WelcomeFaq'
 import { WelcomeTour, type TourStep } from './WelcomeTour'
 
 const copy = welcomeCopy
-const tour = copy.tour
 
 // The real category names for the feed example; the landing's default ones if they can't load.
 function useCategoryNames(): readonly string[] | null {
@@ -29,32 +27,12 @@ function useCategoryNames(): readonly string[] | null {
 function useTourSteps(me: MeResponse): TourStep[] {
   const categoryNames = useCategoryNames()
   return useMemo(
-    () => [
-      {
-        id: 'plan',
-        title: tour.plan.title,
-        description: tour.plan.description(me.trialAvailable),
-        illustration: () => <PlanIllustration trialAvailable={me.trialAvailable} />,
-      },
-      {
-        id: 'promociones',
-        title: tour.discover.title,
-        description: tour.discover.description,
-        illustration: () => <FeedIllustration categoryNames={categoryNames} />,
-      },
-      {
-        id: 'credencial',
-        title: tour.credential.title,
-        description: tour.credential.description,
-        illustration: (live) => <CredentialIllustration live={live} />,
-      },
-      {
-        id: 'canje',
-        title: tour.confirmation.title,
-        description: tour.confirmation.description,
-        illustration: () => <ConfirmationIllustration memberName={me.displayName} />,
-      },
-    ],
+    () =>
+      tourSteps({
+        trialAvailable: me.trialAvailable,
+        categoryNames,
+        memberName: me.displayName,
+      }),
     [me.trialAvailable, me.displayName, categoryNames],
   )
 }

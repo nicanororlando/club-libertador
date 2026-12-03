@@ -26,7 +26,7 @@ public sealed class MercadoPagoClientTests
         var start = new DateTimeOffset(2026, 3, 1, 15, 0, 0, TimeSpan.Zero);
 
         var created = await Client(stub).CreatePreapprovalAsync(
-            new PreapprovalRequest("checkout-1", "Club Libertador – Customer", "ana@example.test", "http://localhost:5173/membresia?checkout=checkout-1", 5900, start),
+            new PreapprovalRequest("checkout-1", "Club Libertador – Cliente", "ana@example.test", "http://localhost:5173/membresia?checkout=checkout-1", 5900, start),
             "checkout-1",
             Ct);
 

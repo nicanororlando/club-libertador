@@ -1,44 +1,54 @@
-import { BadgeCheck, QrCode, Tag, type LucideIcon } from 'lucide-react'
+import { useState } from 'react'
 
-import { Card } from '@/components/ui/Card'
-import { Heading } from '@/components/ui/Heading'
+import { businessTourSteps } from '@/components/sections/welcome/businessTourSteps'
+import { tourSteps } from '@/components/sections/welcome/tourSteps'
+import { WelcomeTour } from '@/components/sections/welcome/WelcomeTour'
 import { Section } from '@/components/ui/Section'
-import { StepNumber } from '@/components/ui/StepNumber'
+import { ToggleChip } from '@/components/ui/ToggleChip'
 import { landing } from '@/data/es-AR/landing'
 import { sectionIds } from '@/data/sectionIds'
+import { welcomeCopy } from '@/data/es-AR/welcome'
 
-// By step id; a step without its own icon gets the tag.
-const icons: Record<string, LucideIcon> = {
-  suscribite: BadgeCheck,
-  credencial: QrCode,
-}
+const audienceCopy = welcomeCopy.tour.audience
 
+// The walkthrough members see before subscribing, with example data only: the default categories
+// and an example member, so it never calls the API (pre-launch mode included). A visitor hasn't
+// subscribed yet, so the plans step offers the free month.
+const memberSteps = tourSteps({
+  trialAvailable: true,
+  categoryNames: landing.categories.items,
+  memberName: landing.demo.counter.member,
+})
+
+type Audience = 'members' | 'businesses'
+
+const audiences: readonly Audience[] = ['members', 'businesses']
+
+// "Cómo funciona" for members (default) or for businesses; switching restarts the tour.
 export function HowItWorksSection() {
-  const { howItWorks } = landing
+  const [audience, setAudience] = useState<Audience>('members')
+  const toolbar = (
+    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of two toggle buttons
+    <div role="group" aria-label={audienceCopy.label} className="flex flex-wrap gap-2">
+      {audiences.map((value) => (
+        <ToggleChip
+          key={value}
+          label={audienceCopy[value]}
+          pressed={audience === value}
+          onClick={() => setAudience(value)}
+        />
+      ))}
+    </div>
+  )
   return (
-    <Section aria-labelledby={sectionIds.howItWorks}>
-      <Heading level={2} id={sectionIds.howItWorks}>
-        {howItWorks.title}
-      </Heading>
-      <ol className="mt-10 grid reveal-up gap-6 md:grid-cols-3">
-        {howItWorks.steps.map((step, index) => {
-          const Icon = icons[step.id] ?? Tag
-          return (
-            <Card as="li" key={step.id} className="flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <span className="flex size-12 items-center justify-center rounded-control bg-primary-soft text-primary">
-                  <Icon aria-hidden="true" className="size-6" />
-                </span>
-                <StepNumber index={index} />
-              </div>
-              <Heading level={4} as="h3">
-                {step.title}
-              </Heading>
-              <p className="text-ink-muted">{step.description}</p>
-            </Card>
-          )
-        })}
-      </ol>
+    <Section>
+      <WelcomeTour
+        key={audience}
+        steps={audience === 'members' ? memberSteps : businessTourSteps}
+        headingId={sectionIds.howItWorks}
+        titleLevel={2}
+        toolbar={toolbar}
+      />
     </Section>
   )
 }
