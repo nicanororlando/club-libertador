@@ -1,6 +1,6 @@
 # club-api image: multi-stage, non-root, port 8080. Build from services/club-api:
 #   docker build --build-arg SOURCE_REVISION=$(git rev-parse HEAD) -t club-api .
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG SOURCE_REVISION=
 WORKDIR /src
 COPY Directory.Build.props Directory.Packages.props .editorconfig ./
